@@ -135,7 +135,7 @@ class _MoreScreenState extends State<MoreScreen> {
     } catch (e) {
       final msg = e.toString();
       final shortMsg = msg.length > 140 ? msg.substring(0, 140) : msg;
-      _showSnack('ব্যাকআপ ত্রুটি: $shortMsg', isError: true)
+      _showSnack('ব্যাকআপ ত্রুটি: $shortMsg', isError: true);
     } finally {
       if (mounted) {
         setState(() {
