@@ -170,16 +170,19 @@ class GoogleDriveBackupService {
     final existing =
         _googleSignIn.currentUser ?? await _googleSignIn.signInSilently();
     if (existing != null) {
-      final hasScope =
-          await _googleSignIn.canAccessScopes([drive.DriveApi.driveAppdataScope]);
-      if (!hasScope) {
-        final granted = await _googleSignIn
-            .requestScopes([drive.DriveApi.driveAppdataScope]);
-        if (!granted) {
-          throw const DriveBackupException(
-            'Google Drive appDataFolder অনুমতি পাওয়া যায়নি।',
-          );
-        }
+           try {
+       final granted = await _googleSignIn.requestScopes(
+         [drive.DriveApi.driveAppdataScope],
+       );
+       if (!granted) {
+         throw const DriveBackupException(
+           'Google Drive appDataFolder অনুমতি দেওয়া হয়নি।',
+         );
+       }
+     } on UnimplementedError {
+       // authHeaders দিয়ে পরবর্তী ধাপে যাচাই হবে
+     }
+
       }
       await SettingsService.instance.setGoogleAccount(
         email: existing.email,
