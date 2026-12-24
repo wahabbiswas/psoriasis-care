@@ -167,22 +167,22 @@ class GoogleDriveBackupService {
   }
 
   Future<GoogleSignInAccount> _requireAccount() async {
-  final existing =
-      _googleSignIn.currentUser ?? await _googleSignIn.signInSilently();
-  if (existing != null) {
-    await SettingsService.instance.setGoogleAccount(
-      email: existing.email,
-      displayName: existing.displayName ?? '',
-    );
-    return existing;
-  }
+    final existing =
+        _googleSignIn.currentUser ?? await _googleSignIn.signInSilently();
+    if (existing != null) {
+      await SettingsService.instance.setGoogleAccount(
+        email: existing.email,
+        displayName: existing.displayName ?? '',
+      );
+      return existing;
+    }
 
-  final signedIn = await signIn();
-  if (signedIn == null) {
-    throw const DriveBackupException('Gmail লগইন বাতিল করা হয়েছে।');
+    final signedIn = await signIn();
+    if (signedIn == null) {
+      throw const DriveBackupException('Gmail লগইন বাতিল করা হয়েছে।');
+    }
+    return signedIn;
   }
-  return signedIn;
-}
 
   Future<RemoteBackupMeta?> _findRemoteBackup(drive.DriveApi driveApi) async {
     final list = await driveApi.files.list(
@@ -211,7 +211,7 @@ class GoogleDriveBackupService {
     try {
       final driveApi = drive.DriveApi(client);
       return await _findRemoteBackup(driveApi);
-            } on DriveBackupException {
+    } on DriveBackupException {
       rethrow;
     } on drive.DetailedApiRequestError catch (e) {
       throw DriveBackupException('Drive ${e.status}: ${e.message}');
@@ -259,8 +259,16 @@ class GoogleDriveBackupService {
           skippedImages++;
           map['archive_path'] = '';
         }
-      
-        }
+      } else {
+        skippedImages++;
+        map['archive_path'] = '';
+      }
+      map['image_path'] = '';
+      serializedPhotos.add(map);
+    }
+
+    final serializedPrescriptions = <Map<String, dynamic>>[];
+    for (int i = 0; i < prescriptions.length; i++) {
       final rx = prescriptions[i];
       final map = rx.toMap()..remove('id');
       final file = File(rx.imagePath);
@@ -495,8 +503,8 @@ class GoogleDriveBackupService {
     }
 
     final rawCreatedAt = (decoded['created_at'] ?? '').toString();
-final createdAt = DateTime.tryParse(rawCreatedAt) ?? DateTime.now();
-
+    final createdAt =
+        DateTime.tryParse(rawCreatedAt) ?? remoteTime ?? DateTime.now();
 
     await SettingsService.instance.setLastBackupMeta(
       timestamp: createdAt,
@@ -514,5 +522,4 @@ final createdAt = DateTime.tryParse(rawCreatedAt) ?? DateTime.now();
       skippedImages: skippedImages,
     );
   }
-}
 }

@@ -611,8 +611,24 @@ class _MoreScreenState extends State<MoreScreen> {
             ),
             child: Column(
               children: [
-                Icon(Icons.lock_outline, color: AppColors.primary, size: 26),
-                SizedBox(height: 6),
+                Container(
+                  width: 60,
+                  height: 60,
+                  padding: EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.asset(
+                      AppConstants.appLogoAsset,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                ),
+                SizedBox(height: 10),
                 Text(
                   '${AppConstants.appNameBn} (${AppConstants.appNameEn})',
                   style: TextStyle(
