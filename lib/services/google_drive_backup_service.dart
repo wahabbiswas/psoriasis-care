@@ -222,7 +222,7 @@ class GoogleDriveBackupService {
     try {
       final driveApi = drive.DriveApi(client);
       return await _findRemoteBackup(driveApi);
-        } on DriveBackupException {
+            } on DriveBackupException {
       rethrow;
     } on drive.DetailedApiRequestError catch (e) {
       throw DriveBackupException('Drive ${e.status}: ${e.message}');
@@ -230,12 +230,11 @@ class GoogleDriveBackupService {
       final msg = e.toString();
       final shortMsg = msg.length > 160 ? msg.substring(0, 160) : msg;
       throw DriveBackupException('চেক ত্রুটি: $shortMsg');
-    }
-
     } finally {
       client.close();
     }
   }
+
 
   Future<BackupSummary> backupNow() async {
     final account = await _requireAccount();
