@@ -1,0 +1,59 @@
+name: psoriasis_care
+description: "সোরিয়াসিস সহায়িকা (Psoriasis Care) — অফলাইন সোরিয়াসিস পরিচর্যা ও ট্র্যাকিং অ্যাপ।"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.6.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  # Offline storage (SQLite for structured records + Hive for settings)
+  sqflite: 2.4.1
+  path: 1.9.1
+  path_provider: 2.1.5
+  hive: 2.2.3
+  hive_flutter: 1.1.0
+
+  # Media, charts & identifiers
+  image_picker: 1.1.2
+  fl_chart: 0.70.2
+  uuid: 4.5.1
+  intl: 0.19.0
+
+  # Offline local notifications for medication reminders
+  flutter_local_notifications: 18.0.1
+  timezone: 0.10.0
+  flutter_timezone: 4.1.1
+
+  # PDF generation, print preview & sharing
+  pdf: 3.11.3
+  printing: 5.14.2
+  share_plus: 10.1.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: 5.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/fonts/
+
+  fonts:
+    - family: HindSiliguri
+      fonts:
+        - asset: assets/fonts/HindSiliguri-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/HindSiliguri-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/HindSiliguri-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/HindSiliguri-Bold.ttf
+          weight: 700

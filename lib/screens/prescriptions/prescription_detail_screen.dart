@@ -1,0 +1,276 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+
+import '../../models/prescription.dart';
+import '../../services/database_helper.dart';
+import '../../services/media_storage_service.dart';
+import '../../theme/app_theme.dart';
+import '../../utils/bengali_format.dart';
+
+class PrescriptionDetailScreen extends StatefulWidget {
+  final Prescription prescription;
+
+  const PrescriptionDetailScreen({super.key, required this.prescription});
+
+  @override
+  State<PrescriptionDetailScreen> createState() =>
+      _PrescriptionDetailScreenState();
+}
+
+class _PrescriptionDetailScreenState extends State<PrescriptionDetailScreen> {
+  late Prescription _rx;
+  bool _changed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _rx = widget.prescription;
+  }
+
+  Future<void> _edit() async {
+    final titleCtrl = TextEditingController(text: _rx.title);
+    final doctorCtrl = TextEditingController(text: _rx.doctorName);
+    final hospitalCtrl = TextEditingController(text: _rx.hospitalName);
+    final notesCtrl = TextEditingController(text: _rx.notes);
+    DateTime? nextVisit = _rx.nextVisitDate == null
+        ? null
+        : BnFormat.parseIsoDate(_rx.nextVisitDate!);
+
+    final updated = await showModalBottomSheet<Prescription>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              4,
+              16,
+              MediaQuery.of(ctx).viewInsets.bottom + 16,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'প্রেসক্রিপশন তথ্য সম্পাদনা',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  ),
+                  SizedBox(height: 12),
+                  TextField(
+                    controller: titleCtrl,
+                    decoration: InputDecoration(labelText: 'শিরোনাম *'),
+                  ),
+                  SizedBox(height: 10),
+                  TextField(
+                    controller: doctorCtrl,
+                    decoration: InputDecoration(labelText: 'চিকিৎসকের নাম *'),
+                  ),
+                  SizedBox(height: 10),
+                  TextField(
+                    controller: hospitalCtrl,
+                    decoration:
+                        InputDecoration(labelText: 'হাসপাতাল / চেম্বার'),
+                  ),
+                  SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final p = await showDatePicker(
+                        context: ctx,
+                        initialDate: nextVisit ??
+                            DateTime.now().add(Duration(days: 30)),
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime(2035),
+                      );
+                      if (p != null) setModal(() => nextVisit = p);
+                    },
+                    icon: Icon(Icons.event_available_outlined, size: 17),
+                    label: Text(
+                      nextVisit == null
+                          ? 'পরবর্তী ভিজিট তারিখ নির্ধারণ'
+                          : 'পরবর্তী ভিজিট: ${BnFormat.dateFull(nextVisit!)}',
+                    ),
+                  ),
+                  SizedBox(height: 10),
+                  TextField(
+                    controller: notesCtrl,
+                    maxLines: 2,
+                    decoration: InputDecoration(labelText: 'নোট'),
+                  ),
+                  SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        if (titleCtrl.text.trim().isEmpty ||
+                            doctorCtrl.text.trim().isEmpty) {
+                          return;
+                        }
+                        Navigator.of(ctx).pop(
+                          _rx.copyWith(
+                            title: titleCtrl.text.trim(),
+                            doctorName: doctorCtrl.text.trim(),
+                            hospitalName: hospitalCtrl.text.trim(),
+                            nextVisitDate: nextVisit == null
+                                ? null
+                                : BnFormat.dateIso(nextVisit!),
+                            clearNextVisit: nextVisit == null,
+                            notes: notesCtrl.text.trim(),
+                          ),
+                        );
+                      },
+                      child: Text('আপডেট করুন'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    titleCtrl.dispose();
+    doctorCtrl.dispose();
+    hospitalCtrl.dispose();
+    notesCtrl.dispose();
+
+    if (updated != null) {
+      await DatabaseHelper.instance.updatePrescription(updated);
+      setState(() {
+        _rx = updated;
+        _changed = true;
+      });
+    }
+  }
+
+  Future<void> _delete() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('প্রেসক্রিপশন মুছে ফেলবেন?'),
+        content: Text('"${_rx.title}" স্থায়ীভাবে মুছে যাবে।'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('বাতিল'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text('মুছে ফেলুন', style: TextStyle(color: AppColors.danger)),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true && _rx.id != null) {
+      await DatabaseHelper.instance.deletePrescription(_rx.id!);
+      await MediaStorageService.instance.deleteFileIfExists(_rx.imagePath);
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) Navigator.of(context).pop(_changed);
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(_rx.title),
+          actions: [
+            IconButton(
+              tooltip: 'সম্পাদনা',
+              onPressed: _edit,
+              icon: Icon(Icons.edit_outlined),
+            ),
+            IconButton(
+              tooltip: 'মুছে ফেলুন',
+              onPressed: _delete,
+              icon: Icon(Icons.delete_outline, color: AppColors.danger),
+            ),
+          ],
+        ),
+        body: Column(
+          children: [
+            Expanded(
+              child: Container(
+                width: double.infinity,
+                color: Colors.black,
+                child: File(_rx.imagePath).existsSync()
+                    ? InteractiveViewer(
+                        minScale: 0.8,
+                        maxScale: 5.0,
+                        child: Image.file(
+                          File(_rx.imagePath),
+                          fit: BoxFit.contain,
+                        ),
+                      )
+                    : Center(
+                        child: Text(
+                          'প্রেসক্রিপশনের ছবি পাওয়া যায়নি',
+                          style: TextStyle(color: Colors.white70),
+                        ),
+                      ),
+              ),
+            ),
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.fromLTRB(18, 14, 18, 20),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                border: Border(top: BorderSide(color: AppColors.border)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _rx.doctorName,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primaryDark,
+                    ),
+                  ),
+                  if (_rx.hospitalName.trim().isNotEmpty)
+                    Text(
+                      _rx.hospitalName,
+                      style: TextStyle(color: AppColors.textSecondary),
+                    ),
+                  SizedBox(height: 6),
+                  Text(
+                    'ভিজিটের তারিখ: ${BnFormat.dateFull(BnFormat.parseIsoDate(_rx.visitDate))}',
+                    style: TextStyle(fontSize: 13.5),
+                  ),
+                  if (_rx.nextVisitDate != null)
+                    Text(
+                      'পরবর্তী ভিজিট: ${BnFormat.dateFull(BnFormat.parseIsoDate(_rx.nextVisitDate!))}',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        color: AppColors.accent,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  if (_rx.notes.trim().isNotEmpty) ...[
+                    SizedBox(height: 6),
+                    Text(
+                      _rx.notes,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
