@@ -104,6 +104,7 @@ class _SymptomEntryFormScreenState extends State<SymptomEntryFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return Scaffold(
       appBar: AppBar(
         title: Text(_isEditing ? 'লক্ষণ সম্পাদনা' : 'নতুন লক্ষণ লগ'),
@@ -113,14 +114,13 @@ class _SymptomEntryFormScreenState extends State<SymptomEntryFormScreen> {
         children: [
           Card(
             child: ListTile(
-              leading: Icon(Icons.calendar_today_outlined,
-                  color: AppColors.primary),
+              leading: Icon(Icons.calendar_today_outlined, color: p.primary),
               title: Text('তারিখ'),
               subtitle: Text(
                 BnFormat.dateWithWeekday(_selectedDate),
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
+                  color: p.textPrimary,
                 ),
               ),
               trailing: TextButton(
@@ -134,9 +134,9 @@ class _SymptomEntryFormScreenState extends State<SymptomEntryFormScreen> {
           Container(
             padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: BoxDecoration(
-              color: AppColors.primarySoft,
+              color: p.primarySoft,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+              border: Border.all(color: p.primary.withValues(alpha: 0.22)),
             ),
             child: Row(
               children: [
@@ -145,7 +145,7 @@ class _SymptomEntryFormScreenState extends State<SymptomEntryFormScreen> {
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.primaryDark,
+                    color: p.primaryDark,
                   ),
                 ),
                 Spacer(),
@@ -208,7 +208,7 @@ class _SymptomEntryFormScreenState extends State<SymptomEntryFormScreen> {
             style: TextStyle(
               fontSize: 15.5,
               fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+              color: p.textPrimary,
             ),
           ),
           SizedBox(height: 8),
@@ -253,7 +253,7 @@ class _SymptomEntryFormScreenState extends State<SymptomEntryFormScreen> {
                       height: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: p.onPrimary,
                       ),
                     )
                   : Icon(Icons.save_outlined),

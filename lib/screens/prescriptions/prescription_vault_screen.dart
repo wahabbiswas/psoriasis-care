@@ -62,39 +62,40 @@ class _PrescriptionVaultScreenState extends State<PrescriptionVaultScreen> {
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
       showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(16, 4, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'নতুন প্রেসক্রিপশন সংরক্ষণ',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-              ),
-              SizedBox(height: 12),
-              ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: AppColors.primaryLight,
-                  child: Icon(Icons.camera_alt_outlined,
-                      color: AppColors.primaryDark),
+      builder: (ctx) {
+        final p = ctx.palette;
+        return SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'নতুন প্রেসক্রিপশন সংরক্ষণ',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
                 ),
-                title: Text('ক্যামেরা দিয়ে ছবি তুলুন'),
-                onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
-              ),
-              ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: AppColors.infoBg,
-                  child: Icon(Icons.photo_library_outlined,
-                      color: AppColors.info),
+                SizedBox(height: 12),
+                ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: p.primaryLight,
+                    child: Icon(Icons.camera_alt_outlined, color: p.primaryDark),
+                  ),
+                  title: Text('ক্যামেরা দিয়ে ছবি তুলুন'),
+                  onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
                 ),
-                title: Text('গ্যালারি থেকে নির্বাচন করুন'),
-                onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
-              ),
-            ],
+                ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: p.infoBg,
+                    child: Icon(Icons.photo_library_outlined, color: p.info),
+                  ),
+                  title: Text('গ্যালারি থেকে নির্বাচন করুন'),
+                  onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
+                ),
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
     if (source == null) return;
 
@@ -287,6 +288,7 @@ class _PrescriptionVaultScreenState extends State<PrescriptionVaultScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final items = _filteredItems;
 
     return Scaffold(
@@ -297,7 +299,7 @@ class _PrescriptionVaultScreenState extends State<PrescriptionVaultScreen> {
         label: Text('প্রেসক্রিপশন যোগ'),
       ),
       body: _loading
-          ? Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? Center(child: CircularProgressIndicator(color: p.primary))
           : ListView(
               padding: EdgeInsets.fromLTRB(16, 12, 16, 90),
               children: [
@@ -331,13 +333,13 @@ class _PrescriptionVaultScreenState extends State<PrescriptionVaultScreen> {
                     onAction: _addPrescription,
                   )
                 else
-                  ...items.map(_buildRxCard),
+                  ...items.map((rx) => _buildRxCard(p, rx)),
               ],
             ),
     );
   }
 
-  Widget _buildRxCard(Prescription rx) {
+  Widget _buildRxCard(AppPalette p, Prescription rx) {
     return Padding(
       padding: EdgeInsets.only(bottom: 10),
       child: Card(
@@ -363,9 +365,9 @@ class _PrescriptionVaultScreenState extends State<PrescriptionVaultScreen> {
                     child: File(rx.imagePath).existsSync()
                         ? Image.file(File(rx.imagePath), fit: BoxFit.cover)
                         : Container(
-                            color: AppColors.background,
+                            color: p.background,
                             child: Icon(Icons.description_outlined,
-                                color: AppColors.textMuted),
+                                color: p.textMuted),
                           ),
                   ),
                 ),
@@ -381,7 +383,7 @@ class _PrescriptionVaultScreenState extends State<PrescriptionVaultScreen> {
                         style: TextStyle(
                           fontSize: 15.5,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
+                          color: p.textPrimary,
                         ),
                       ),
                       SizedBox(height: 2),
@@ -391,7 +393,7 @@ class _PrescriptionVaultScreenState extends State<PrescriptionVaultScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 13.5,
-                          color: AppColors.primaryDark,
+                          color: p.primaryDark,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -402,7 +404,7 @@ class _PrescriptionVaultScreenState extends State<PrescriptionVaultScreen> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 12.5,
-                            color: AppColors.textSecondary,
+                            color: p.textSecondary,
                           ),
                         ),
                       SizedBox(height: 5),
@@ -415,7 +417,7 @@ class _PrescriptionVaultScreenState extends State<PrescriptionVaultScreen> {
                                 BnFormat.parseIsoDate(rx.visitDate)),
                             style: TextStyle(
                               fontSize: 12,
-                              color: AppColors.textMuted,
+                              color: p.textMuted,
                             ),
                           ),
                           if (rx.nextVisitDate != null)
@@ -423,14 +425,14 @@ class _PrescriptionVaultScreenState extends State<PrescriptionVaultScreen> {
                               padding: EdgeInsets.symmetric(
                                   horizontal: 7, vertical: 2),
                               decoration: BoxDecoration(
-                                color: AppColors.accentLight,
+                                color: p.accentLight,
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
                                 'পরবর্তী: ${BnFormat.dateShort(BnFormat.parseIsoDate(rx.nextVisitDate!))}',
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: Color(0xFF6B4810),
+                                  color: p.accentText,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -440,7 +442,7 @@ class _PrescriptionVaultScreenState extends State<PrescriptionVaultScreen> {
                     ],
                   ),
                 ),
-                Icon(Icons.chevron_right, color: AppColors.textMuted),
+                Icon(Icons.chevron_right, color: p.textMuted),
               ],
             ),
           ),

@@ -98,6 +98,7 @@ class _TriggerEntryFormScreenState extends State<TriggerEntryFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final suggestions = AppConstants.triggerCategories[_category] ?? [];
 
     return Scaffold(
@@ -109,14 +110,13 @@ class _TriggerEntryFormScreenState extends State<TriggerEntryFormScreen> {
         children: [
           Card(
             child: ListTile(
-              leading: Icon(Icons.calendar_today_outlined,
-                  color: AppColors.primary),
+              leading: Icon(Icons.calendar_today_outlined, color: p.primary),
               title: Text('তারিখ'),
               subtitle: Text(
                 BnFormat.dateWithWeekday(_selectedDate),
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
+                  color: p.textPrimary,
                 ),
               ),
               trailing: TextButton(
@@ -132,7 +132,7 @@ class _TriggerEntryFormScreenState extends State<TriggerEntryFormScreen> {
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+              color: p.textPrimary,
             ),
           ),
           SizedBox(height: 8),
@@ -153,7 +153,7 @@ class _TriggerEntryFormScreenState extends State<TriggerEntryFormScreen> {
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
-              color: AppColors.textSecondary,
+              color: p.textSecondary,
             ),
           ),
           SizedBox(height: 8),
