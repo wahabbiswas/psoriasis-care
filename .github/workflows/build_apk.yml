@@ -70,6 +70,49 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk dist/psoriasis-care-release.apk
           ls -lh dist/psoriasis-care-release.apk
 
+      - name: Print APK signing certificate SHA-1 fingerprint
+        run: |
+          set -euo pipefail
+          APK="dist/psoriasis-care-release.apk"
+          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          APKSIGNER="$(find "${SDK_DIR}/build-tools" -maxdepth 2 -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)"
+
+          if [ -n "$APKSIGNER" ] && [ -x "$APKSIGNER" ]; then
+            CERT_INFO="$("$APKSIGNER" verify --print-certs "$APK")"
+            CERT_DN="$(printf '%s\n' "$CERT_INFO" | awk '/Signer #1 certificate DN:/ {sub(/^[^:]*: /, ""); print; exit}')"
+            SHA1_RAW="$(printf '%s\n' "$CERT_INFO" | awk '/Signer #1 certificate SHA-1 digest:/ {sub(/^[^:]*: /, ""); print; exit}')"
+            SHA256_RAW="$(printf '%s\n' "$CERT_INFO" | awk '/Signer #1 certificate SHA-256 digest:/ {sub(/^[^:]*: /, ""); print; exit}')"
+            SHA1_FMT="$(printf '%s' "$SHA1_RAW" | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')"
+            SHA256_FMT="$(printf '%s' "$SHA256_RAW" | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')"
+          else
+            CERT_INFO="$(keytool -printcert -jarfile "$APK")"
+            CERT_DN="$(printf '%s\n' "$CERT_INFO" | awk '/^[[:space:]]*Owner:/ {sub(/^[[:space:]]*Owner:[[:space:]]*/, ""); print; exit}')"
+            SHA1_FMT="$(printf '%s\n' "$CERT_INFO" | awk '/^[[:space:]]*SHA1:/ {sub(/^[[:space:]]*SHA1:[[:space:]]*/, ""); print; exit}')"
+            SHA256_FMT="$(printf '%s\n' "$CERT_INFO" | awk '/^[[:space:]]*SHA256:/ {sub(/^[[:space:]]*SHA256:[[:space:]]*/, ""); print; exit}')"
+          fi
+
+          if [ -z "${SHA1_FMT:-}" ]; then
+            echo "Could not extract SHA-1 fingerprint from $APK" >&2
+            exit 1
+          fi
+
+          echo "=== APK Signing Certificate (public fingerprint only) ==="
+          echo "Application ID: com.wahabbiswas.psoriasiscare"
+          echo "Signer DN:      ${CERT_DN:-unknown}"
+          echo "SHA-1:          ${SHA1_FMT}"
+          echo "SHA-256:        ${SHA256_FMT:-unknown}"
+
+          cat <<EOF >> "$GITHUB_STEP_SUMMARY"
+          ### APK Signing Certificate
+
+          - **Application ID:** \`com.wahabbiswas.psoriasiscare\`
+          - **Signer DN:** \`${CERT_DN:-unknown}\`
+          - **SHA-1:** \`${SHA1_FMT}\`
+          - **SHA-256:** \`${SHA256_FMT:-unknown}\`
+
+          > Note: If Signer DN shows \`Android Debug\`, CI used a temporary debug keystore and the SHA-1 will change on every run until a persistent release keystore is configured via GitHub Secrets.
+          EOF
+
       - name: Upload release APK artifact
         uses: actions/upload-artifact@v4
         with:
