@@ -35,6 +35,13 @@ dependencies:
   printing: 5.14.2
   share_plus: 10.1.4
 
+  # Optional Gmail Sign-In & Google Drive (appDataFolder) backup/restore
+  google_sign_in: 6.2.2
+  googleapis: 13.2.0
+  http: 1.2.2
+  archive: 3.6.1
+  image: 4.3.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

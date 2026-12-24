@@ -354,4 +354,42 @@ class DatabaseHelper {
       'prescriptions': await countTable('prescriptions'),
     };
   }
+
+  Future<void> replaceAllFromBackup({
+    required List<SymptomEntry> symptoms,
+    required List<ProgressPhoto> photos,
+    required List<TriggerEntry> triggers,
+    required List<Medication> medications,
+    required List<Prescription> prescriptions,
+  }) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete('symptoms');
+      await txn.delete('photos');
+      await txn.delete('triggers');
+      await txn.delete('medications');
+      await txn.delete('prescriptions');
+
+      for (final entry in symptoms) {
+        final map = entry.toMap()..remove('id');
+        await txn.insert('symptoms', map);
+      }
+      for (final photo in photos) {
+        final map = photo.toMap()..remove('id');
+        await txn.insert('photos', map);
+      }
+      for (final trigger in triggers) {
+        final map = trigger.toMap()..remove('id');
+        await txn.insert('triggers', map);
+      }
+      for (final med in medications) {
+        final map = med.toMap()..remove('id');
+        await txn.insert('medications', map);
+      }
+      for (final rx in prescriptions) {
+        final map = rx.toMap()..remove('id');
+        await txn.insert('prescriptions', map);
+      }
+    });
+  }
 }

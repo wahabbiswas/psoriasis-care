@@ -10,6 +10,10 @@ class SettingsService {
   static const String _keyDoctorName = 'doctor_name';
   static const String _keyDoctorPhone = 'doctor_phone';
   static const String _keyNotificationsEnabled = 'notifications_enabled';
+  static const String _keyGoogleEmail = 'google_email';
+  static const String _keyGoogleDisplayName = 'google_display_name';
+  static const String _keyLastBackupTime = 'last_backup_time';
+  static const String _keyLastBackupSizeBytes = 'last_backup_size_bytes';
 
   Box<dynamic>? _box;
 
@@ -56,5 +60,65 @@ class SettingsService {
 
   Future<void> setNotificationsEnabled(bool value) async {
     await _requireBox.put(_keyNotificationsEnabled, value);
+  }
+
+  String get googleEmail =>
+      _requireBox.get(_keyGoogleEmail, defaultValue: '') as String;
+
+  String get googleDisplayName =>
+      _requireBox.get(_keyGoogleDisplayName, defaultValue: '') as String;
+
+  Future<void> setGoogleAccount({
+    required String email,
+    required String displayName,
+  }) async {
+    await _requireBox.put(_keyGoogleEmail, email.trim());
+    await _requireBox.put(_keyGoogleDisplayName, displayName.trim());
+  }
+
+  Future<void> clearGoogleAccount() async {
+    await _requireBox.delete(_keyGoogleEmail);
+    await _requireBox.delete(_keyGoogleDisplayName);
+  }
+
+  DateTime? get lastBackupTime {
+    final raw = _requireBox.get(_keyLastBackupTime) as String?;
+    if (raw == null || raw.isEmpty) return null;
+    return DateTime.tryParse(raw);
+  }
+
+  int get lastBackupSizeBytes =>
+      (_requireBox.get(_keyLastBackupSizeBytes, defaultValue: 0) as num).toInt();
+
+  Future<void> setLastBackupMeta({
+    required DateTime timestamp,
+    required int sizeBytes,
+  }) async {
+    await _requireBox.put(_keyLastBackupTime, timestamp.toIso8601String());
+    await _requireBox.put(_keyLastBackupSizeBytes, sizeBytes);
+  }
+
+  Map<String, dynamic> exportProfileMap() {
+    return {
+      'user_name': userName,
+      'doctor_name': doctorName,
+      'doctor_phone': doctorPhone,
+      'notifications_enabled': notificationsEnabled,
+    };
+  }
+
+  Future<void> applyProfileMap(Map<String, dynamic> map) async {
+    if (map.containsKey('user_name')) {
+      await setUserName((map['user_name'] ?? '').toString());
+    }
+    if (map.containsKey('doctor_name')) {
+      await setDoctorName((map['doctor_name'] ?? '').toString());
+    }
+    if (map.containsKey('doctor_phone')) {
+      await setDoctorPhone((map['doctor_phone'] ?? '').toString());
+    }
+    if (map['notifications_enabled'] is bool) {
+      await setNotificationsEnabled(map['notifications_enabled'] as bool);
+    }
   }
 }

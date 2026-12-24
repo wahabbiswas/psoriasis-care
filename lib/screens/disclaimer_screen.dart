@@ -180,7 +180,7 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                         SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            '১০০% অফলাইন ও গোপনীয়: ইন্টারনেট ছাড়াই সব ফিচার কাজ করে। আপনার তথ্য কখনো ফোনের বাইরে পাঠানো হয় না।',
+                            'অফলাইন-ফার্স্ট ও গোপনীয়: লগইন ছাড়াই ইন্টারনেট ছাড়া সব ফিচার কাজ করে। চাইলে আপনার নিজস্ব Google Drive (appDataFolder)-এ ব্যাকআপ রাখতে পারবেন।',
                             style: TextStyle(
                               fontSize: 13.5,
                               color: AppColors.primaryDark,

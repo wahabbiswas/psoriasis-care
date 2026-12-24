@@ -13,15 +13,27 @@
 - **সোরিয়াসিস যত্ন নির্দেশিকা (Care Guide):** বাংলাদেশের আবহাওয়া ও জীবনযাপন অনুযায়ী বাংলা নির্দেশিকা, ভুল ধারণা বনাম সঠিক তথ্য ও জরুরি সতর্কতামূলক লক্ষণ।
 - **চিকিৎসাগত সতর্কবার্তা (Medical Disclaimer):** প্রথমবার ব্যবহারে সম্মতি স্ক্রিন এবং অ্যাপের ভেতর সবসময় প্রবেশযোগ্য সতর্কবার্তা।
 
+- **ঐচ্ছিক Gmail ও Google Drive ব্যাকআপ/রিস্টোর (Zero-Server-Cost):** কোনো Firebase বা পেইড সার্ভার ছাড়াই `google_sign_in` ও Google Drive API (`appDataFolder`) ব্যবহার করে লক্ষণ, ট্রিগার, ওষুধ, প্রোফাইল ও কম্প্রেসড ছবি (Photo Journal ও Prescription Vault) নিজস্ব গোপন Google Drive ফোল্ডারে ব্যাকআপ ও রিস্টোর। লগইন ছাড়াই অ্যাপ সম্পূর্ণ অফলাইনে ব্যবহার করা যায়।
+
 ## প্রযুক্তি ও অফলাইন স্টোরেজ
 
 - **Framework:** Flutter `3.27.4` (Dart `3.6.x`)
 - **Offline Storage:**
   - `sqflite` (SQLite) — লক্ষণ, ছবি মেটাডেটা, ট্রিগার, ওষুধ ও প্রেসক্রিপশন
-  - `hive_flutter` (Hive) — ব্যবহারকারীর প্রোফাইল, নোটিফিকেশন সেটিংস ও ডিসক্লেইমার সম্মতি
+  - `hive_flutter` (Hive) — ব্যবহারকারীর প্রোফাইল, নোটিফিকেশন সেটিংস, ব্যাকআপ মেটাডেটা ও ডিসক্লেইমার সম্মতি
+- **Optional Cloud Backup (Free / No Backend):** `google_sign_in`, `googleapis` (`drive/v3.dart`, `appDataFolder` scope), `http`, `archive`, `image`
 - **Offline Bengali Font:** `assets/fonts/HindSiliguri-{Regular,Medium,SemiBold,Bold}.ttf` (OFL লাইসেন্স)
 - **Notifications:** `flutter_local_notifications` + `timezone` + `flutter_timezone`
 - **Charts & PDF:** `fl_chart`, `pdf`, `printing`, `share_plus`
+
+## বিনামূল্যে Google Drive ব্যাকআপ সেটআপ (Firebase ছাড়াই)
+
+ব্যাকআপ/রিস্টোর চালু করতে Google Cloud Console (ফ্রি)-এ নিচের কাজগুলো এককালীন করতে হবে:
+1. একটি ফ্রি প্রজেক্ট তৈরি করে **Google Drive API** চালু করুন।
+2. **OAuth consent screen** সেটআপ করুন এবং স্কোপ হিসেবে `https://www.googleapis.com/auth/drive.appdata` যুক্ত করুন।
+3. **Credentials → Create Credentials → OAuth client ID → Android** বেছে নিন:
+   - Package name: `com.wahabbiswas.psoriasiscare`
+   - SHA-1 fingerprint: আপনার debug/release keystore-এর SHA-1 দিন (`keytool -list -v -keystore <keystore> -alias <alias>`)।
 
 ## APK বিল্ড (GitHub Actions)
 
