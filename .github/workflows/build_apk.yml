@@ -62,7 +62,43 @@ jobs:
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Build release APK
-        run: flutter build apk --release
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          MISSING=""
+          for name in RELEASE_KEYSTORE_BASE64 RELEASE_STORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              MISSING="${MISSING:+$MISSING, }$name"
+            fi
+          done
+
+          if [ -n "$MISSING" ]; then
+            echo "::error::Missing required GitHub Secrets for release signing: ${MISSING}. Debug signing fallback is disabled. Add these secrets under Repository Settings -> Secrets and variables -> Actions."
+            cat <<EOF >> "$GITHUB_STEP_SUMMARY"
+          ### Release Signing Failed
+
+          Missing required GitHub Secrets: \`${MISSING}\`
+
+          Debug signing fallback is disabled. Add all four secrets in **Settings → Secrets and variables → Actions** and re-run this workflow to sign \`com.wahabbiswas.psoriasiscare\` and view its permanent SHA-1 / SHA-256 fingerprints.
+          EOF
+            exit 1
+          fi
+
+          KEYSTORE_TMP="$(mktemp "${RUNNER_TEMP:-/tmp}/release-keystore-XXXXXX.jks")"
+          trap 'rm -f "$KEYSTORE_TMP"' EXIT INT TERM
+          chmod 600 "$KEYSTORE_TMP"
+
+          if ! printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_TMP" 2>/dev/null || [ ! -s "$KEYSTORE_TMP" ]; then
+            echo "::error::Failed to decode RELEASE_KEYSTORE_BASE64 into a valid keystore file. Re-encode your keystore with 'base64 -w 0 <keystore>' and update the secret."
+            exit 1
+          fi
+
+          RELEASE_KEYSTORE_PATH="$KEYSTORE_TMP" flutter build apk --release
 
       - name: Prepare APK artifact
         run: |
