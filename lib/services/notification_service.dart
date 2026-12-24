@@ -21,6 +21,12 @@ class NotificationService {
   static const String _channelDesc =
       'নির্ধারিত সময়ে সোরিয়াসিসের ওষুধ ও মলম ব্যবহারের অফলাইন রিমাইন্ডার।';
 
+  static const String _backupChannelId = 'backup_reminders_bn';
+  static const String _backupChannelName = 'ব্যাকআপ রিমাইন্ডার';
+  static const String _backupChannelDesc =
+      'নিয়মিত Google Drive ব্যাকআপ নেওয়ার জন্য অফলাইন রিমাইন্ডার।';
+  static const int _backupNotificationId = 900001;
+
   Future<void> init() async {
     if (_initialized || kIsWeb) return;
 
@@ -50,6 +56,14 @@ class NotificationService {
           _channelName,
           description: _channelDesc,
           importance: Importance.high,
+        ),
+      );
+      await androidPlugin.createNotificationChannel(
+        const AndroidNotificationChannel(
+          _backupChannelId,
+          _backupChannelName,
+          description: _backupChannelDesc,
+          importance: Importance.defaultImportance,
         ),
       );
     }
@@ -143,12 +157,76 @@ class NotificationService {
 
   Future<void> rescheduleAll(List<Medication> medications) async {
     await cancelAllReminders();
-    if (!SettingsService.instance.notificationsEnabled) return;
-    for (final med in medications) {
-      if (med.isActive) {
-        await scheduleMedicationReminder(med);
+    if (SettingsService.instance.notificationsEnabled) {
+      for (final med in medications) {
+        if (med.isActive) {
+          await scheduleMedicationReminder(med);
+        }
       }
     }
+    if (SettingsService.instance.backupReminderEnabled) {
+      await scheduleBackupReminder();
+    }
+  }
+
+  Future<void> cancelBackupReminder() async {
+    if (!_initialized) await init();
+    await _plugin.cancel(_backupNotificationId);
+  }
+
+  Future<void> scheduleBackupReminder() async {
+    if (kIsWeb) return;
+    if (!_initialized) await init();
+    await cancelBackupReminder();
+
+    final settings = SettingsService.instance;
+    if (!settings.backupReminderEnabled) return;
+
+    final days = settings.backupReminderDays;
+    final lastBackup = settings.lastBackupTime;
+    final now = tz.TZDateTime.now(tz.local);
+
+    tz.TZDateTime scheduled;
+    DateTimeComponents? matchComponents;
+    if (days == 1) {
+      scheduled = _nextDailyInstance(10, 0);
+      matchComponents = DateTimeComponents.time;
+    } else if (lastBackup == null) {
+      scheduled = _nextDailyInstance(10, 0);
+      if (days == 7) {
+        matchComponents = DateTimeComponents.dayOfWeekAndTime;
+      }
+    } else {
+      final due = lastBackup.add(Duration(days: days));
+      final candidate =
+          tz.TZDateTime(tz.local, due.year, due.month, due.day, 10, 0);
+      scheduled = candidate.isAfter(now) ? candidate : _nextDailyInstance(10, 0);
+      if (days == 7) {
+        matchComponents = DateTimeComponents.dayOfWeekAndTime;
+      }
+    }
+
+    const androidDetails = AndroidNotificationDetails(
+      _backupChannelId,
+      _backupChannelName,
+      channelDescription: _backupChannelDesc,
+      importance: Importance.defaultImportance,
+      priority: Priority.defaultPriority,
+      icon: 'ic_notification',
+    );
+    const details = NotificationDetails(android: androidDetails);
+
+    await _plugin.zonedSchedule(
+      _backupNotificationId,
+      'ব্যাকআপ রিমাইন্ডার',
+      'আপনার সোরিয়াসিস সহায়িকা তথ্য নিরাপদ রাখতে Google Drive-এ ব্যাকআপ নিন।',
+      scheduled,
+      details,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      uiLocalNotificationDateInterpretation:
+          UILocalNotificationDateInterpretation.absoluteTime,
+      matchDateTimeComponents: matchComponents,
+    );
   }
 
   tz.TZDateTime _nextDailyInstance(int hour, int minute) {

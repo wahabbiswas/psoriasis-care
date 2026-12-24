@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 class SettingsService {
@@ -10,16 +11,25 @@ class SettingsService {
   static const String _keyDoctorName = 'doctor_name';
   static const String _keyDoctorPhone = 'doctor_phone';
   static const String _keyNotificationsEnabled = 'notifications_enabled';
+  static const String _keyThemeMode = 'theme_mode';
+  static const String _keyBackupReminderEnabled = 'backup_reminder_enabled';
+  static const String _keyBackupReminderDays = 'backup_reminder_days';
   static const String _keyGoogleEmail = 'google_email';
   static const String _keyGoogleDisplayName = 'google_display_name';
   static const String _keyLastBackupTime = 'last_backup_time';
   static const String _keyLastBackupSizeBytes = 'last_backup_size_bytes';
+
+  static const List<int> backupReminderFrequencyOptions = [1, 3, 7, 30];
+
+  final ValueNotifier<ThemeMode> themeModeNotifier =
+      ValueNotifier<ThemeMode>(ThemeMode.system);
 
   Box<dynamic>? _box;
 
   Future<void> init() async {
     await Hive.initFlutter();
     _box = await Hive.openBox<dynamic>(_boxName);
+    themeModeNotifier.value = _readThemeMode();
   }
 
   Box<dynamic> get _requireBox {
@@ -28,6 +38,63 @@ class SettingsService {
       throw StateError('SettingsService is not initialized.');
     }
     return box;
+  }
+
+  ThemeMode _readThemeMode() {
+    final raw = _requireBox.get(_keyThemeMode, defaultValue: 'system') as String;
+    switch (raw) {
+      case 'light':
+        return ThemeMode.light;
+      case 'dark':
+        return ThemeMode.dark;
+      default:
+        return ThemeMode.system;
+    }
+  }
+
+  ThemeMode get themeMode => _readThemeMode();
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    final value = switch (mode) {
+      ThemeMode.light => 'light',
+      ThemeMode.dark => 'dark',
+      ThemeMode.system => 'system',
+    };
+    await _requireBox.put(_keyThemeMode, value);
+    themeModeNotifier.value = mode;
+  }
+
+  bool get backupReminderEnabled =>
+      _requireBox.get(_keyBackupReminderEnabled, defaultValue: false) as bool;
+
+  Future<void> setBackupReminderEnabled(bool value) async {
+    await _requireBox.put(_keyBackupReminderEnabled, value);
+  }
+
+  int get backupReminderDays {
+    final raw =
+        (_requireBox.get(_keyBackupReminderDays, defaultValue: 7) as num)
+            .toInt();
+    return backupReminderFrequencyOptions.contains(raw) ? raw : 7;
+  }
+
+  Future<void> setBackupReminderDays(int days) async {
+    final normalized = backupReminderFrequencyOptions.contains(days) ? days : 7;
+    await _requireBox.put(_keyBackupReminderDays, normalized);
+  }
+
+  DateTime? get nextBackupDueDate {
+    if (!backupReminderEnabled) return null;
+    final last = lastBackupTime;
+    if (last == null) return DateTime.now();
+    return last.add(Duration(days: backupReminderDays));
+  }
+
+  bool get isBackupOverdue {
+    if (!backupReminderEnabled) return false;
+    final last = lastBackupTime;
+    if (last == null) return true;
+    return DateTime.now().difference(last).inDays >= backupReminderDays;
   }
 
   bool get disclaimerAccepted =>
