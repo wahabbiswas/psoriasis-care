@@ -514,9 +514,9 @@ class GoogleDriveBackupService {
       // Keep restore successful even if notification permissions aren't granted yet.
     }
 
-    final createdAt = DateTime.tryParse((decoded['created_at'] ?? '').toString()) ??
-        remoteTime ??
-        DateTime.now();
+    final rawCreatedAt = (decoded['created_at'] ?? '').toString();
+final createdAt = DateTime.tryParse(rawCreatedAt) ?? DateTime.now();
+
 
     await SettingsService.instance.setLastBackupMeta(
       timestamp: createdAt,
