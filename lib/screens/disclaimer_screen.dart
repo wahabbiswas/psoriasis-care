@@ -43,16 +43,27 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                   if (widget.isGate) ...[
                     Center(
                       child: Container(
-                        width: 78,
-                        height: 78,
+                        width: 96,
+                        height: 96,
+                        padding: EdgeInsets.all(6),
                         decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          borderRadius: BorderRadius.circular(22),
-                        ),
-                        child: Icon(
-                          Icons.health_and_safety_outlined,
-                          size: 42,
                           color: Colors.white,
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(color: AppColors.border),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.06),
+                              blurRadius: 12,
+                              offset: Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(18),
+                          child: Image.asset(
+                            AppConstants.appLogoAsset,
+                            fit: BoxFit.contain,
+                          ),
                         ),
                       ),
                     ),
