@@ -132,9 +132,11 @@ class _MoreScreenState extends State<MoreScreen> {
       );
     } on DriveBackupException catch (e) {
       _showSnack(e.message, isError: true);
-    } catch (_) {
-      _showSnack('ব্যাকআপ নেওয়ার সময় ত্রুটি হয়েছে। আবার চেষ্টা করুন।',
-          isError: true);
+    } catch (e) {
+      final msg = e.toString();
+      final shortMsg = msg.length > 140 ? msg.substring(0, 140) : msg;
+      _showSnack('ব্যাকআপ ত্রুটি: $shortMsg', isError: true);
+    }
     } finally {
       if (mounted) {
         setState(() {
