@@ -259,17 +259,7 @@ class GoogleDriveBackupService {
           skippedImages++;
           map['archive_path'] = '';
         }
-      try {
-          final granted = await _googleSignIn.requestScopes(
-            [drive.DriveApi.driveAppdataScope],
-          );
-          if (!granted) {
-            throw const DriveBackupException(
-              'Google Drive appDataFolder অনুমতি দেওয়া হয়নি।',
-            );
-          }
-        } on UnimplementedError {
-          // authHeaders দিয়ে পরবর্তী ধাপে যাচাই হবে
+      
         }
       final rx = prescriptions[i];
       final map = rx.toMap()..remove('id');
