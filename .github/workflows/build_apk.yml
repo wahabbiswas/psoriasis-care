@@ -35,18 +35,18 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Generate Android Gradle wrapper files
+        run: |
+          flutter create . --platforms=android
+          if [ -f test/widget_test.dart ] && grep -q 'MyApp' test/widget_test.dart; then
+            rm -f test/widget_test.dart
+          fi
+          chmod +x android/gradlew
+
       - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-
-      - name: Ensure Gradle wrapper exists
-        run: |
-          if [ ! -f android/gradle/wrapper/gradle-wrapper.jar ]; then
-            cd android
-            gradle wrapper --gradle-version 8.7
-            chmod +x gradlew
-          fi
 
       - name: Verify offline Bengali fonts are present
         run: |
