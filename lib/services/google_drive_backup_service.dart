@@ -270,16 +270,18 @@ class GoogleDriveBackupService {
           skippedImages++;
           map['archive_path'] = '';
         }
-      } else {
-        skippedImages++;
-        map['archive_path'] = '';
-      }
-      map['image_path'] = '';
-      serializedPhotos.add(map);
-    }
-
-    final serializedPrescriptions = <Map<String, dynamic>>[];
-    for (int i = 0; i < prescriptions.length; i++) {
+      try {
+          final granted = await _googleSignIn.requestScopes(
+            [drive.DriveApi.driveAppdataScope],
+          );
+          if (!granted) {
+            throw const DriveBackupException(
+              'Google Drive appDataFolder অনুমতি দেওয়া হয়নি।',
+            );
+          }
+        } on UnimplementedError {
+          // authHeaders দিয়ে পরবর্তী ধাপে যাচাই হবে
+        }
       final rx = prescriptions[i];
       final map = rx.toMap()..remove('id');
       final file = File(rx.imagePath);
