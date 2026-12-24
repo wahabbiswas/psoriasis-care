@@ -81,11 +81,16 @@ jobs:
           fi
 
           format_fp() {
-            local raw
+            local raw expected_len
             raw="$(printf '%s' "${1:-}" | tr -cd '0-9a-fA-F' | tr 'a-f' 'A-F')"
-            if [ -n "$raw" ]; then
-              printf '%s' "$raw" | sed 's/../&:/g; s/:$//'
+            expected_len="${2:-}"
+            if [ -z "$raw" ]; then
+              return 0
             fi
+            if [ -n "$expected_len" ] && [ "${#raw}" -ne "$expected_len" ]; then
+              return 0
+            fi
+            printf '%s' "$raw" | sed 's/../&:/g; s/:$//'
           }
 
           CERT_DN=""
@@ -111,15 +116,15 @@ jobs:
           if [ -n "$APKSIGNER" ]; then
             echo "Trying apksigner: $APKSIGNER"
             if CERT_INFO="$("$APKSIGNER" verify --print-certs "$APK" 2>&1)"; then
-              CERT_DN="$(printf '%s\n' "$CERT_INFO" | awk 'tolower($0) ~ /certificate dn:/ {sub(/^[^:]*:[[:space:]]*/, ""); print; exit}' || true)"
-              SHA1_RAW="$(printf '%s\n' "$CERT_INFO" | awk 'tolower($0) ~ /certificate sha-1 digest:/ {sub(/^[^:]*:[[:space:]]*/, ""); print; exit}' || true)"
-              SHA256_RAW="$(printf '%s\n' "$CERT_INFO" | awk 'tolower($0) ~ /certificate sha-256 digest:/ {sub(/^[^:]*:[[:space:]]*/, ""); print; exit}' || true)"
-              SHA1_FMT="$(format_fp "$SHA1_RAW")"
-              SHA256_FMT="$(format_fp "$SHA256_RAW")"
+              CERT_DN="$(printf '%s\n' "$CERT_INFO" | awk '{low = tolower($0); if (match(low, /certificate[[:space:]]+dn:[[:space:]]*/)) {print substr($0, RSTART + RLENGTH); exit}}' || true)"
+              SHA1_RAW="$(printf '%s\n' "$CERT_INFO" | awk '{low = tolower($0); if (match(low, /certificate[[:space:]]+sha-1[[:space:]]+digest:[[:space:]]*/)) {print substr($0, RSTART + RLENGTH); exit}}' || true)"
+              SHA256_RAW="$(printf '%s\n' "$CERT_INFO" | awk '{low = tolower($0); if (match(low, /certificate[[:space:]]+sha-256[[:space:]]+digest:[[:space:]]*/)) {print substr($0, RSTART + RLENGTH); exit}}' || true)"
+              SHA1_FMT="$(format_fp "$SHA1_RAW" 40)"
+              SHA256_FMT="$(format_fp "$SHA256_RAW" 64)"
               if [ -n "$SHA1_FMT" ]; then
                 METHOD="apksigner"
               else
-                echo "::notice::apksigner ran but SHA-1 was not parsed; trying fallback."
+                echo "::notice::apksigner ran but a valid 20-byte SHA-1 was not parsed; trying fallback."
               fi
             else
               echo "::notice::apksigner failed on $APK; trying fallback."
@@ -132,15 +137,15 @@ jobs:
           if [ -z "$SHA1_FMT" ] && command -v keytool >/dev/null 2>&1; then
             echo "Trying keytool -printcert -jarfile"
             if CERT_INFO="$(keytool -printcert -jarfile "$APK" 2>&1)"; then
-              CERT_DN="$(printf '%s\n' "$CERT_INFO" | awk '/^[[:space:]]*Owner:/ {sub(/^[[:space:]]*Owner:[[:space:]]*/, ""); print; exit}' || true)"
-              SHA1_RAW="$(printf '%s\n' "$CERT_INFO" | awk 'toupper($0) ~ /^[[:space:]]*SHA-?1:/ {sub(/^[^:]*:[[:space:]]*/, ""); print; exit}' || true)"
-              SHA256_RAW="$(printf '%s\n' "$CERT_INFO" | awk 'toupper($0) ~ /^[[:space:]]*SHA-?256:/ {sub(/^[^:]*:[[:space:]]*/, ""); print; exit}' || true)"
-              SHA1_FMT="$(format_fp "$SHA1_RAW")"
-              SHA256_FMT="$(format_fp "$SHA256_RAW")"
+              CERT_DN="$(printf '%s\n' "$CERT_INFO" | awk '{low = tolower($0); if (match(low, /^[[:space:]]*owner:[[:space:]]*/)) {print substr($0, RSTART + RLENGTH); exit}}' || true)"
+              SHA1_RAW="$(printf '%s\n' "$CERT_INFO" | awk '{low = tolower($0); if (match(low, /^[[:space:]]*sha-?1:[[:space:]]*/)) {print substr($0, RSTART + RLENGTH); exit}}' || true)"
+              SHA256_RAW="$(printf '%s\n' "$CERT_INFO" | awk '{low = tolower($0); if (match(low, /^[[:space:]]*sha-?256:[[:space:]]*/)) {print substr($0, RSTART + RLENGTH); exit}}' || true)"
+              SHA1_FMT="$(format_fp "$SHA1_RAW" 40)"
+              SHA256_FMT="$(format_fp "$SHA256_RAW" 64)"
               if [ -n "$SHA1_FMT" ]; then
                 METHOD="keytool"
               else
-                echo "::notice::keytool ran but SHA-1 was not parsed (APK may use v2/v3-only signing); trying fallback."
+                echo "::notice::keytool ran but a valid 20-byte SHA-1 was not parsed (APK may use v2/v3-only signing); trying fallback."
               fi
             else
               echo "::notice::keytool failed on $APK; trying fallback."
@@ -160,8 +165,8 @@ jobs:
                 CERT_DN="$(openssl x509 -in "$CERT_PEM" -noout -subject 2>/dev/null | sed 's/^subject=[[:space:]]*//' || true)"
                 SHA1_RAW="$(openssl x509 -in "$CERT_PEM" -noout -fingerprint -sha1 2>/dev/null | sed 's/.*=//' || true)"
                 SHA256_RAW="$(openssl x509 -in "$CERT_PEM" -noout -fingerprint -sha256 2>/dev/null | sed 's/.*=//' || true)"
-                SHA1_FMT="$(format_fp "$SHA1_RAW")"
-                SHA256_FMT="$(format_fp "$SHA256_RAW")"
+                SHA1_FMT="$(format_fp "$SHA1_RAW" 40)"
+                SHA256_FMT="$(format_fp "$SHA256_RAW" 64)"
                 if [ -n "$SHA1_FMT" ]; then
                   METHOD="openssl ($SIG_ENTRY)"
                 fi
@@ -173,7 +178,7 @@ jobs:
             fi
           fi
 
-          if [ -n "$SHA1_FMT" ]; then
+          if [ -n "$SHA1_FMT" ] && [[ "$SHA1_FMT" =~ ^([0-9A-F]{2}:){19}[0-9A-F]{2}$ ]]; then
             echo "=== APK Signing Certificate (public fingerprint only) ==="
             echo "Application ID: com.wahabbiswas.psoriasiscare"
             echo "Method:         ${METHOD}"
@@ -193,12 +198,12 @@ jobs:
           > Note: If Signer DN shows \`Android Debug\`, CI used a temporary debug keystore and the SHA-1 will change on every run until a persistent release keystore is configured via GitHub Secrets.
           EOF
           else
-            echo "::warning::Could not extract SHA-1 fingerprint from $APK using apksigner, keytool, or unzip+openssl. Continuing so the APK artifact is still uploaded."
+            echo "::warning::Could not extract a valid 20-byte SHA-1 fingerprint from $APK using apksigner, keytool, or unzip+openssl. Continuing so the APK artifact is still uploaded."
             cat <<EOF >> "$GITHUB_STEP_SUMMARY"
           ### APK Signing Certificate
 
           - **Application ID:** \`com.wahabbiswas.psoriasiscare\`
-          - **SHA-1:** Unavailable (could not extract via \`apksigner\`, \`keytool\`, or \`unzip+openssl\`; APK artifact upload still proceeds).
+          - **SHA-1:** Unavailable (could not extract a valid 20-byte SHA-1 via \`apksigner\`, \`keytool\`, or \`unzip+openssl\`; APK artifact upload still proceeds).
           EOF
           fi
 
