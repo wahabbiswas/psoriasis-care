@@ -167,36 +167,22 @@ class GoogleDriveBackupService {
   }
 
   Future<GoogleSignInAccount> _requireAccount() async {
-    final existing =
-        _googleSignIn.currentUser ?? await _googleSignIn.signInSilently();
-    if (existing != null) {
-           try {
-       final granted = await _googleSignIn.requestScopes(
-         [drive.DriveApi.driveAppdataScope],
-       );
-       if (!granted) {
-         throw const DriveBackupException(
-           'Google Drive appDataFolder অনুমতি দেওয়া হয়নি।',
-         );
-       }
-     } on UnimplementedError {
-       // authHeaders দিয়ে পরবর্তী ধাপে যাচাই হবে
-     }
-
-      }
-      await SettingsService.instance.setGoogleAccount(
-        email: existing.email,
-        displayName: existing.displayName ?? '',
-      );
-      return existing;
-    }
-
-    final signedIn = await signIn();
-    if (signedIn == null) {
-      throw const DriveBackupException('Gmail লগইন বাতিল করা হয়েছে।');
-    }
-    return signedIn;
+  final existing =
+      _googleSignIn.currentUser ?? await _googleSignIn.signInSilently();
+  if (existing != null) {
+    await SettingsService.instance.setGoogleAccount(
+      email: existing.email,
+      displayName: existing.displayName ?? '',
+    );
+    return existing;
   }
+
+  final signedIn = await signIn();
+  if (signedIn == null) {
+    throw const DriveBackupException('Gmail লগইন বাতিল করা হয়েছে।');
+  }
+  return signedIn;
+}
 
   Future<RemoteBackupMeta?> _findRemoteBackup(drive.DriveApi driveApi) async {
     final list = await driveApi.files.list(
