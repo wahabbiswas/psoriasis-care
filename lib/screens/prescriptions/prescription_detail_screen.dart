@@ -159,7 +159,8 @@ class _PrescriptionDetailScreenState extends State<PrescriptionDetailScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('মুছে ফেলুন', style: TextStyle(color: AppColors.danger)),
+            child:
+                Text('মুছে ফেলুন', style: TextStyle(color: ctx.palette.danger)),
           ),
         ],
       ),
@@ -174,6 +175,7 @@ class _PrescriptionDetailScreenState extends State<PrescriptionDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -191,7 +193,7 @@ class _PrescriptionDetailScreenState extends State<PrescriptionDetailScreen> {
             IconButton(
               tooltip: 'মুছে ফেলুন',
               onPressed: _delete,
-              icon: Icon(Icons.delete_outline, color: AppColors.danger),
+              icon: Icon(Icons.delete_outline, color: p.danger),
             ),
           ],
         ),
@@ -222,8 +224,8 @@ class _PrescriptionDetailScreenState extends State<PrescriptionDetailScreen> {
               width: double.infinity,
               padding: EdgeInsets.fromLTRB(18, 14, 18, 20),
               decoration: BoxDecoration(
-                color: AppColors.surface,
-                border: Border(top: BorderSide(color: AppColors.border)),
+                color: p.surface,
+                border: Border(top: BorderSide(color: p.border)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -233,25 +235,25 @@ class _PrescriptionDetailScreenState extends State<PrescriptionDetailScreen> {
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.primaryDark,
+                      color: p.primaryDark,
                     ),
                   ),
                   if (_rx.hospitalName.trim().isNotEmpty)
                     Text(
                       _rx.hospitalName,
-                      style: TextStyle(color: AppColors.textSecondary),
+                      style: TextStyle(color: p.textSecondary),
                     ),
                   SizedBox(height: 6),
                   Text(
                     'ভিজিটের তারিখ: ${BnFormat.dateFull(BnFormat.parseIsoDate(_rx.visitDate))}',
-                    style: TextStyle(fontSize: 13.5),
+                    style: TextStyle(fontSize: 13.5, color: p.textPrimary),
                   ),
                   if (_rx.nextVisitDate != null)
                     Text(
                       'পরবর্তী ভিজিট: ${BnFormat.dateFull(BnFormat.parseIsoDate(_rx.nextVisitDate!))}',
                       style: TextStyle(
                         fontSize: 13.5,
-                        color: AppColors.accent,
+                        color: p.accent,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -261,7 +263,7 @@ class _PrescriptionDetailScreenState extends State<PrescriptionDetailScreen> {
                       _rx.notes,
                       style: TextStyle(
                         fontSize: 13.5,
-                        color: AppColors.textSecondary,
+                        color: p.textSecondary,
                       ),
                     ),
                   ],

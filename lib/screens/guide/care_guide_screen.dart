@@ -26,6 +26,7 @@ class CareGuideScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return Scaffold(
       appBar: AppBar(title: Text('সোরিয়াসিস যত্ন নির্দেশিকা')),
       body: ListView(
@@ -35,7 +36,7 @@ class CareGuideScreen extends StatelessWidget {
             padding: EdgeInsets.all(16),
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [AppColors.primary, AppColors.primaryDark],
+                colors: [p.heroStart, p.heroEnd],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -57,7 +58,7 @@ class CareGuideScreen extends StatelessWidget {
                   'বাংলাদেশের আবহাওয়া ও দৈনন্দিন জীবনযাপনের উপযোগী অফলাইন নির্দেশিকা।',
                   style: TextStyle(
                     fontSize: 13.5,
-                    color: Color(0xFFD9F0EE),
+                    color: p.heroSubtext,
                     height: 1.4,
                   ),
                 ),
@@ -68,11 +69,8 @@ class CareGuideScreen extends StatelessWidget {
           ...AppConstants.careGuideSections.asMap().entries.map((entry) {
             final idx = entry.key;
             final section = entry.value;
-            final accent =
-                section.isWarning ? AppColors.danger : AppColors.primary;
-            final bg = section.isWarning
-                ? AppColors.severityHighBg
-                : AppColors.primaryLight;
+            final accent = section.isWarning ? p.danger : p.primary;
+            final bg = section.isWarning ? p.severityHighBg : p.primaryLight;
 
             return Padding(
               padding: EdgeInsets.only(bottom: 10),
@@ -81,8 +79,8 @@ class CareGuideScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(16),
                   side: BorderSide(
                     color: section.isWarning
-                        ? AppColors.danger.withValues(alpha: 0.35)
-                        : AppColors.border,
+                        ? p.danger.withValues(alpha: 0.35)
+                        : p.border,
                   ),
                 ),
                 clipBehavior: Clip.antiAlias,
@@ -109,16 +107,14 @@ class CareGuideScreen extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 15.5,
                         fontWeight: FontWeight.w700,
-                        color: section.isWarning
-                            ? AppColors.danger
-                            : AppColors.textPrimary,
+                        color: section.isWarning ? p.danger : p.textPrimary,
                       ),
                     ),
                     subtitle: Text(
                       section.subtitle,
                       style: TextStyle(
                         fontSize: 12.5,
-                        color: AppColors.textSecondary,
+                        color: p.textSecondary,
                       ),
                     ),
                     childrenPadding: EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -145,7 +141,7 @@ class CareGuideScreen extends StatelessWidget {
                                     style: TextStyle(
                                       fontSize: 14,
                                       height: 1.5,
-                                      color: AppColors.textPrimary,
+                                      color: p.textPrimary,
                                     ),
                                   ),
                                 ),

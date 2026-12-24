@@ -23,15 +23,16 @@ class MetricSlider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final effectiveScore = invertColor ? (10 - value).toDouble() : value.toDouble();
-    final activeColor = AppColors.forSeverity(effectiveScore);
+    final activeColor = p.forSeverity(effectiveScore);
 
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: p.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: p.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -49,7 +50,7 @@ class MetricSlider extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                        color: p.textPrimary,
                       ),
                     ),
                     if (helperText != null)
@@ -57,7 +58,7 @@ class MetricSlider extends StatelessWidget {
                         helperText!,
                         style: TextStyle(
                           fontSize: 12,
-                          color: AppColors.textMuted,
+                          color: p.textMuted,
                         ),
                       ),
                   ],
@@ -66,7 +67,7 @@ class MetricSlider extends StatelessWidget {
               Container(
                 padding: EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                 decoration: BoxDecoration(
-                  color: AppColors.bgForSeverity(effectiveScore),
+                  color: p.bgForSeverity(effectiveScore),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(

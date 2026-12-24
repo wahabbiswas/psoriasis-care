@@ -27,6 +27,7 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return Scaffold(
       appBar: widget.isGate
           ? null
@@ -49,7 +50,7 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: AppColors.border),
+                          border: Border.all(color: p.border),
                           boxShadow: [
                             BoxShadow(
                               color: Colors.black.withValues(alpha: 0.06),
@@ -74,7 +75,7 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                       style: TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.primaryDark,
+                        color: p.primaryDark,
                       ),
                     ),
                     Text(
@@ -82,7 +83,7 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 15,
-                        color: AppColors.textSecondary,
+                        color: p.textSecondary,
                       ),
                     ),
                     SizedBox(height: 22),
@@ -90,17 +91,17 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                   Container(
                     padding: EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: AppColors.accentLight,
+                      color: p.accentLight,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                        color: AppColors.accent.withValues(alpha: 0.35),
+                        color: p.accent.withValues(alpha: 0.35),
                       ),
                     ),
                     child: Row(
                       children: [
                         Icon(
                           Icons.verified_user_outlined,
-                          color: AppColors.accent,
+                          color: p.accent,
                           size: 28,
                         ),
                         SizedBox(width: 12),
@@ -113,7 +114,7 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                                 style: TextStyle(
                                   fontSize: 16.5,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFF5C3D0C),
+                                  color: p.accentText,
                                 ),
                               ),
                               SizedBox(height: 2),
@@ -121,7 +122,7 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                                 'ব্যবহারের আগে অনুগ্রহ করে নিচের বিষয়গুলো মনোযোগ দিয়ে পড়ুন।',
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: Color(0xFF704C13),
+                                  color: p.accentSubtext,
                                 ),
                               ),
                             ],
@@ -137,9 +138,9 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                           child: Container(
                             padding: EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color: AppColors.surface,
+                              color: p.surface,
                               borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: AppColors.border),
+                              border: Border.all(color: p.border),
                             ),
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -149,7 +150,7 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                                   height: 26,
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
-                                    color: AppColors.primaryLight,
+                                    color: p.primaryLight,
                                     shape: BoxShape.circle,
                                   ),
                                   child: Icon(
@@ -157,7 +158,7 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                                         ? Icons.lock_outline
                                         : Icons.check,
                                     size: 15,
-                                    color: AppColors.primaryDark,
+                                    color: p.primaryDark,
                                   ),
                                 ),
                                 SizedBox(width: 12),
@@ -167,7 +168,7 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                                     style: TextStyle(
                                       fontSize: 14.5,
                                       height: 1.5,
-                                      color: AppColors.textPrimary,
+                                      color: p.textPrimary,
                                     ),
                                   ),
                                 ),
@@ -180,21 +181,21 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                   Container(
                     padding: EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: AppColors.primarySoft,
+                      color: p.primarySoft,
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+                      border: Border.all(color: p.primary.withValues(alpha: 0.22)),
                     ),
                     child: Row(
                       children: [
                         Icon(Icons.wifi_off_rounded,
-                            color: AppColors.primary, size: 22),
+                            color: p.primary, size: 22),
                         SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             'অফলাইন-ফার্স্ট ও গোপনীয়: লগইন ছাড়াই ইন্টারনেট ছাড়া সব ফিচার কাজ করে। চাইলে আপনার নিজস্ব Google Drive (appDataFolder)-এ ব্যাকআপ রাখতে পারবেন।',
                             style: TextStyle(
                               fontSize: 13.5,
-                              color: AppColors.primaryDark,
+                              color: p.primaryDark,
                               height: 1.4,
                             ),
                           ),
@@ -209,8 +210,8 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
               Container(
                 padding: EdgeInsets.fromLTRB(20, 12, 20, 18),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  border: Border(top: BorderSide(color: AppColors.border)),
+                  color: p.surface,
+                  border: Border(top: BorderSide(color: p.border)),
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -224,7 +225,6 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                           children: [
                             Checkbox(
                               value: _accepted,
-                              activeColor: AppColors.primary,
                               onChanged: (v) =>
                                   setState(() => _accepted = v ?? false),
                             ),
@@ -234,7 +234,7 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w500,
-                                  color: AppColors.textPrimary,
+                                  color: p.textPrimary,
                                 ),
                               ),
                             ),

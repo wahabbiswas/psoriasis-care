@@ -61,7 +61,8 @@ class _TriggerDiaryScreenState extends State<TriggerDiaryScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('মুছে ফেলুন', style: TextStyle(color: AppColors.danger)),
+            child:
+                Text('মুছে ফেলুন', style: TextStyle(color: ctx.palette.danger)),
           ),
         ],
       ),
@@ -74,6 +75,7 @@ class _TriggerDiaryScreenState extends State<TriggerDiaryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final categories = ['সব', ...AppConstants.triggerCategories.keys];
     final items = _filteredEntries;
 
@@ -85,7 +87,7 @@ class _TriggerDiaryScreenState extends State<TriggerDiaryScreen> {
         label: Text('ট্রিগার লিখুন'),
       ),
       body: _loading
-          ? Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? Center(child: CircularProgressIndicator(color: p.primary))
           : ListView(
               padding: EdgeInsets.fromLTRB(16, 12, 16, 90),
               children: [
@@ -139,7 +141,7 @@ class _TriggerDiaryScreenState extends State<TriggerDiaryScreen> {
                                           style: TextStyle(
                                             fontSize: 15.5,
                                             fontWeight: FontWeight.w700,
-                                            color: AppColors.textPrimary,
+                                            color: p.textPrimary,
                                           ),
                                         ),
                                       ),
@@ -150,8 +152,7 @@ class _TriggerDiaryScreenState extends State<TriggerDiaryScreen> {
                                         visualDensity: VisualDensity.compact,
                                         onPressed: () => _deleteEntry(item),
                                         icon: Icon(Icons.delete_outline,
-                                            size: 20,
-                                            color: AppColors.textMuted),
+                                            size: 20, color: p.textMuted),
                                       ),
                                     ],
                                   ),
@@ -160,7 +161,7 @@ class _TriggerDiaryScreenState extends State<TriggerDiaryScreen> {
                                     '${item.category} • ${BnFormat.dateFull(BnFormat.parseIsoDate(item.date))}${item.durationHours > 0 ? " • ${BnFormat.digits(item.durationHours)} ঘণ্টা" : ""}',
                                     style: TextStyle(
                                       fontSize: 12.5,
-                                      color: AppColors.textSecondary,
+                                      color: p.textSecondary,
                                     ),
                                   ),
                                   if (item.notes.trim().isNotEmpty) ...[
@@ -169,7 +170,7 @@ class _TriggerDiaryScreenState extends State<TriggerDiaryScreen> {
                                       item.notes.trim(),
                                       style: TextStyle(
                                         fontSize: 13.5,
-                                        color: AppColors.textPrimary,
+                                        color: p.textPrimary,
                                       ),
                                     ),
                                   ],
@@ -185,6 +186,7 @@ class _TriggerDiaryScreenState extends State<TriggerDiaryScreen> {
   }
 
   Widget _buildTopTriggersCard() {
+    final p = context.palette;
     final counts = <String, int>{};
     for (final e in _allEntries) {
       counts[e.triggerName] = (counts[e.triggerName] ?? 0) + 1;
@@ -205,7 +207,7 @@ class _TriggerDiaryScreenState extends State<TriggerDiaryScreen> {
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
-                color: AppColors.primaryDark,
+                color: p.primaryDark,
               ),
             ),
             SizedBox(height: 12),
@@ -223,6 +225,7 @@ class _TriggerDiaryScreenState extends State<TriggerDiaryScreen> {
                             style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w500,
+                              color: p.textPrimary,
                             ),
                           ),
                         ),
@@ -231,7 +234,7 @@ class _TriggerDiaryScreenState extends State<TriggerDiaryScreen> {
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                            color: AppColors.primaryDark,
+                            color: p.primaryDark,
                           ),
                         ),
                       ],
@@ -242,9 +245,8 @@ class _TriggerDiaryScreenState extends State<TriggerDiaryScreen> {
                       child: LinearProgressIndicator(
                         value: e.value / maxVal,
                         minHeight: 8,
-                        backgroundColor: AppColors.primaryLight,
-                        valueColor:
-                            AlwaysStoppedAnimation<Color>(AppColors.primary),
+                        backgroundColor: p.primaryLight,
+                        valueColor: AlwaysStoppedAnimation<Color>(p.primary),
                       ),
                     ),
                   ],

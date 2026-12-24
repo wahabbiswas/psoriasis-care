@@ -113,6 +113,7 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return Scaffold(
       appBar: AppBar(
         title: Text(_isEditing ? 'ওষুধ সম্পাদনা' : 'নতুন ওষুধ যোগ করুন'),
@@ -130,7 +131,11 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
           SizedBox(height: 16),
           Text(
             'ধরন',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: p.textPrimary,
+            ),
           ),
           SizedBox(height: 8),
           Wrap(
@@ -155,14 +160,14 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
           SizedBox(height: 16),
           Card(
             child: ListTile(
-              leading: Icon(Icons.alarm_outlined, color: AppColors.primary),
+              leading: Icon(Icons.alarm_outlined, color: p.primary),
               title: Text('রিমাইন্ডারের সময়'),
               subtitle: Text(
                 BnFormat.time12(_time.hour, _time.minute),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.primaryDark,
+                  color: p.primaryDark,
                 ),
               ),
               trailing: TextButton(
@@ -178,7 +183,11 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
               Expanded(
                 child: Text(
                   'কোন দিনগুলোতে রিমাইন্ডার চাই',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: p.textPrimary,
+                  ),
                 ),
               ),
               TextButton(
@@ -218,7 +227,6 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
             ),
             subtitle: Text('নির্ধারিত সময়ে ফোনে অফলাইন নোটিফিকেশন আসবে'),
             value: _isActive,
-            activeColor: AppColors.primary,
             onChanged: (v) => setState(() => _isActive = v),
           ),
           SizedBox(height: 8),

@@ -75,7 +75,8 @@ class _MedicationListScreenState extends State<MedicationListScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('মুছে ফেলুন', style: TextStyle(color: AppColors.danger)),
+            child:
+                Text('মুছে ফেলুন', style: TextStyle(color: ctx.palette.danger)),
           ),
         ],
       ),
@@ -90,6 +91,7 @@ class _MedicationListScreenState extends State<MedicationListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final globalEnabled = SettingsService.instance.notificationsEnabled;
 
     return Scaffold(
@@ -102,7 +104,7 @@ class _MedicationListScreenState extends State<MedicationListScreen> {
         label: Text('নতুন রিমাইন্ডার'),
       ),
       body: _loading
-          ? Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? Center(child: CircularProgressIndicator(color: p.primary))
           : ListView(
               padding: EdgeInsets.fromLTRB(16, 12, 16, 90),
               children: [
@@ -111,23 +113,22 @@ class _MedicationListScreenState extends State<MedicationListScreen> {
                     margin: EdgeInsets.only(bottom: 12),
                     padding: EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: AppColors.accentLight,
+                      color: p.accentLight,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: AppColors.accent.withValues(alpha: 0.3),
+                        color: p.accent.withValues(alpha: 0.3),
                       ),
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.notifications_off_outlined,
-                            color: AppColors.accent),
+                        Icon(Icons.notifications_off_outlined, color: p.accent),
                         SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             'সব নোটিফিকেশন বন্ধ করা আছে। "আরও" মেনু থেকে আবার চালু করতে পারবেন।',
                             style: TextStyle(
                               fontSize: 13,
-                              color: Color(0xFF6B4810),
+                              color: p.accentText,
                             ),
                           ),
                         ),
@@ -151,6 +152,7 @@ class _MedicationListScreenState extends State<MedicationListScreen> {
   }
 
   Widget _buildMedicationCard(Medication med) {
+    final p = context.palette;
     return Padding(
       padding: EdgeInsets.only(bottom: 10),
       child: Card(
@@ -165,16 +167,12 @@ class _MedicationListScreenState extends State<MedicationListScreen> {
                   width: 46,
                   height: 46,
                   decoration: BoxDecoration(
-                    color: med.isActive
-                        ? AppColors.primaryLight
-                        : AppColors.background,
+                    color: med.isActive ? p.primaryLight : p.background,
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Icon(
                     Icons.medication_outlined,
-                    color: med.isActive
-                        ? AppColors.primaryDark
-                        : AppColors.textMuted,
+                    color: med.isActive ? p.primaryDark : p.textMuted,
                   ),
                 ),
                 SizedBox(width: 12),
@@ -187,9 +185,7 @@ class _MedicationListScreenState extends State<MedicationListScreen> {
                         style: TextStyle(
                           fontSize: 15.5,
                           fontWeight: FontWeight.w700,
-                          color: med.isActive
-                              ? AppColors.textPrimary
-                              : AppColors.textMuted,
+                          color: med.isActive ? p.textPrimary : p.textMuted,
                         ),
                       ),
                       SizedBox(height: 2),
@@ -197,7 +193,7 @@ class _MedicationListScreenState extends State<MedicationListScreen> {
                         '${med.type}${med.dosage.isEmpty ? "" : " • ${med.dosage}"}',
                         style: TextStyle(
                           fontSize: 12.5,
-                          color: AppColors.textSecondary,
+                          color: p.textSecondary,
                         ),
                       ),
                       SizedBox(height: 5),
@@ -223,14 +219,13 @@ class _MedicationListScreenState extends State<MedicationListScreen> {
                   children: [
                     Switch(
                       value: med.isActive,
-                      activeColor: AppColors.primary,
                       onChanged: (v) => _toggleActive(med, v),
                     ),
                     IconButton(
                       visualDensity: VisualDensity.compact,
                       tooltip: 'মুছে ফেলুন',
                       icon: Icon(Icons.delete_outline,
-                          size: 19, color: AppColors.textMuted),
+                          size: 19, color: p.textMuted),
                       onPressed: () => _deleteMedication(med),
                     ),
                   ],
@@ -244,22 +239,23 @@ class _MedicationListScreenState extends State<MedicationListScreen> {
   }
 
   Widget _infoTag(IconData icon, String label) {
+    final p = context.palette;
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: AppColors.primarySoft,
+        color: p.primarySoft,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 12, color: AppColors.primaryDark),
+          Icon(icon, size: 12, color: p.primaryDark),
           SizedBox(width: 4),
           Text(
             label,
             style: TextStyle(
               fontSize: 11.5,
-              color: AppColors.primaryDark,
+              color: p.primaryDark,
               fontWeight: FontWeight.w600,
             ),
           ),

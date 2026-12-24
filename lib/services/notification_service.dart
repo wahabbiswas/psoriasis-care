@@ -21,6 +21,12 @@ class NotificationService {
   static const String _channelDesc =
       'নির্ধারিত সময়ে সোরিয়াসিসের ওষুধ ও মলম ব্যবহারের অফলাইন রিমাইন্ডার।';
 
+  static const String _backupChannelId = 'backup_reminders_bn';
+  static const String _backupChannelName = 'ব্যাকআপ রিমাইন্ডার';
+  static const String _backupChannelDesc =
+      'নিয়মিত Google Drive ব্যাকআপ নেওয়ার অফলাইন রিমাইন্ডার।';
+  static const int _backupNotificationId = 990001;
+
   Future<void> init() async {
     if (_initialized || kIsWeb) return;
 
@@ -50,6 +56,14 @@ class NotificationService {
           _channelName,
           description: _channelDesc,
           importance: Importance.high,
+        ),
+      );
+      await androidPlugin.createNotificationChannel(
+        const AndroidNotificationChannel(
+          _backupChannelId,
+          _backupChannelName,
+          description: _backupChannelDesc,
+          importance: Importance.defaultImportance,
         ),
       );
     }
@@ -136,6 +150,52 @@ class NotificationService {
     }
   }
 
+  Future<void> scheduleBackupReminder({required int frequencyDays}) async {
+    if (!_initialized) await init();
+    await cancelBackupReminder();
+
+    if (!SettingsService.instance.backupReminderEnabled) {
+      return;
+    }
+
+    const androidDetails = AndroidNotificationDetails(
+      _backupChannelId,
+      _backupChannelName,
+      channelDescription: _backupChannelDesc,
+      importance: Importance.defaultImportance,
+      priority: Priority.defaultPriority,
+      icon: 'ic_notification',
+    );
+    const details = NotificationDetails(android: androidDetails);
+
+    final label = frequencyDays == 1
+        ? 'দৈনিক'
+        : (frequencyDays == 30 ? 'মাসিক' : 'সাপ্তাহিক');
+    final matchComponents = frequencyDays == 1
+        ? DateTimeComponents.time
+        : (frequencyDays == 30
+            ? DateTimeComponents.dayOfMonthAndTime
+            : DateTimeComponents.dayOfWeekAndTime);
+
+    final scheduled = _nextBackupInstance(frequencyDays, 20, 0);
+    await _plugin.zonedSchedule(
+      _backupNotificationId,
+      '$label ব্যাকআপ রিমাইন্ডার',
+      'আপনার তথ্য সুরক্ষিত রাখতে Google Drive-এ একটি ব্যাকআপ নিন।',
+      scheduled,
+      details,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      uiLocalNotificationDateInterpretation:
+          UILocalNotificationDateInterpretation.absoluteTime,
+      matchDateTimeComponents: matchComponents,
+    );
+  }
+
+  Future<void> cancelBackupReminder() async {
+    if (!_initialized) await init();
+    await _plugin.cancel(_backupNotificationId);
+  }
+
   Future<void> cancelAllReminders() async {
     if (!_initialized) await init();
     await _plugin.cancelAll();
@@ -143,11 +203,17 @@ class NotificationService {
 
   Future<void> rescheduleAll(List<Medication> medications) async {
     await cancelAllReminders();
-    if (!SettingsService.instance.notificationsEnabled) return;
-    for (final med in medications) {
-      if (med.isActive) {
-        await scheduleMedicationReminder(med);
+    if (SettingsService.instance.notificationsEnabled) {
+      for (final med in medications) {
+        if (med.isActive) {
+          await scheduleMedicationReminder(med);
+        }
       }
+    }
+    if (SettingsService.instance.backupReminderEnabled) {
+      await scheduleBackupReminder(
+        frequencyDays: SettingsService.instance.backupReminderFrequencyDays,
+      );
     }
   }
 
@@ -167,5 +233,21 @@ class NotificationService {
       scheduled = scheduled.add(const Duration(days: 1));
     }
     return scheduled;
+  }
+
+  tz.TZDateTime _nextBackupInstance(int frequencyDays, int hour, int minute) {
+    final now = tz.TZDateTime.now(tz.local);
+    final base = _nextDailyInstance(hour, minute);
+    if (frequencyDays <= 1) {
+      return base;
+    }
+    return tz.TZDateTime(
+      tz.local,
+      now.year,
+      now.month,
+      now.day,
+      hour,
+      minute,
+    ).add(Duration(days: frequencyDays));
   }
 }

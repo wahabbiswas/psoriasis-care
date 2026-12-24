@@ -58,39 +58,45 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
       showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(16, 4, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'অগ্রগতির ছবি যোগ করুন',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-              ),
-              SizedBox(height: 12),
-              ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: AppColors.primaryLight,
-                  child: Icon(Icons.camera_alt_outlined,
-                      color: AppColors.primaryDark),
+      builder: (ctx) {
+        final p = ctx.palette;
+        return SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'অগ্রগতির ছবি যোগ করুন',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: p.textPrimary,
+                  ),
                 ),
-                title: Text('ক্যামেরা দিয়ে ছবি তুলুন'),
-                onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
-              ),
-              ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: AppColors.infoBg,
-                  child: Icon(Icons.photo_library_outlined,
-                      color: AppColors.info),
+                SizedBox(height: 12),
+                ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: p.primaryLight,
+                    child:
+                        Icon(Icons.camera_alt_outlined, color: p.primaryDark),
+                  ),
+                  title: Text('ক্যামেরা দিয়ে ছবি তুলুন'),
+                  onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
                 ),
-                title: Text('গ্যালারি থেকে নির্বাচন করুন'),
-                onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
-              ),
-            ],
+                ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: p.infoBg,
+                    child: Icon(Icons.photo_library_outlined, color: p.info),
+                  ),
+                  title: Text('গ্যালারি থেকে নির্বাচন করুন'),
+                  onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
+                ),
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
     if (source == null) return;
 
@@ -307,12 +313,13 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
   }
 
   Widget _compareColumn(String tag, ProgressPhoto photo) {
+    final p = context.palette;
     return Column(
       children: [
         Container(
           padding: EdgeInsets.symmetric(horizontal: 10, vertical: 3),
           decoration: BoxDecoration(
-            color: AppColors.primaryLight,
+            color: p.primaryLight,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Text(
@@ -320,7 +327,7 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: AppColors.primaryDark,
+              color: p.primaryDark,
             ),
           ),
         ),
@@ -332,15 +339,19 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
             child: File(photo.imagePath).existsSync()
                 ? Image.file(File(photo.imagePath), fit: BoxFit.cover)
                 : Container(
-                    color: AppColors.background,
-                    child: Icon(Icons.broken_image_outlined),
+                    color: p.background,
+                    child: Icon(Icons.broken_image_outlined, color: p.textMuted),
                   ),
           ),
         ),
         SizedBox(height: 6),
         Text(
           photo.bodyArea,
-          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: p.textPrimary,
+          ),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -352,6 +363,7 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final photos = _filteredPhotos;
     final usedAreas = <String>{
       'সব',
@@ -392,7 +404,7 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
               label: Text('ছবি যোগ করুন'),
             ),
       body: _loading
-          ? Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? Center(child: CircularProgressIndicator(color: p.primary))
           : ListView(
               padding: EdgeInsets.fromLTRB(16, 12, 16, 90),
               children: [
@@ -401,16 +413,16 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
                     margin: EdgeInsets.only(bottom: 12),
                     padding: EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: AppColors.primarySoft,
+                      color: p.primarySoft,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: AppColors.primary.withValues(alpha: 0.25),
+                        color: p.primary.withValues(alpha: 0.25),
                       ),
                     ),
                     child: Text(
                       'পাশাপাশি তুলনা করতে যেকোনো ২টি ছবি নির্বাচন করুন (${BnFormat.digits(_selectedForCompare.length)}/২ নির্বাচিত)।',
                       style: TextStyle(
-                        color: AppColors.primaryDark,
+                        color: p.primaryDark,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -467,6 +479,7 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
   }
 
   Widget _buildPhotoCard(ProgressPhoto photo, bool isSelected) {
+    final p = context.palette;
     return GestureDetector(
       onTap: () async {
         if (_compareMode) {
@@ -485,10 +498,10 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
       },
       child: Container(
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: p.surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.border,
+            color: isSelected ? p.primary : p.border,
             width: isSelected ? 2.5 : 1,
           ),
         ),
@@ -503,9 +516,9 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
                   File(photo.imagePath).existsSync()
                       ? Image.file(File(photo.imagePath), fit: BoxFit.cover)
                       : Container(
-                          color: AppColors.background,
+                          color: p.background,
                           child: Icon(Icons.broken_image_outlined,
-                              color: AppColors.textMuted),
+                              color: p.textMuted),
                         ),
                   if (isSelected)
                     Positioned(
@@ -513,8 +526,8 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
                       right: 8,
                       child: CircleAvatar(
                         radius: 13,
-                        backgroundColor: AppColors.primary,
-                        child: Icon(Icons.check, color: Colors.white, size: 16),
+                        backgroundColor: p.primary,
+                        child: Icon(Icons.check, color: p.onPrimary, size: 16),
                       ),
                     ),
                   Positioned(
@@ -551,7 +564,7 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
+                      color: p.textPrimary,
                     ),
                   ),
                   SizedBox(height: 3),
@@ -561,8 +574,7 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
                         width: 8,
                         height: 8,
                         decoration: BoxDecoration(
-                          color: AppColors.forSeverity(
-                              photo.severityScore.toDouble()),
+                          color: p.forSeverity(photo.severityScore.toDouble()),
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -571,7 +583,7 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
                         'তীব্রতা ${BnFormat.digits(photo.severityScore)}/১০',
                         style: TextStyle(
                           fontSize: 12,
-                          color: AppColors.textSecondary,
+                          color: p.textSecondary,
                         ),
                       ),
                     ],

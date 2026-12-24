@@ -65,7 +65,8 @@ class _SymptomTrackerScreenState extends State<SymptomTrackerScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('মুছে ফেলুন', style: TextStyle(color: AppColors.danger)),
+            child:
+                Text('মুছে ফেলুন', style: TextStyle(color: ctx.palette.danger)),
           ),
         ],
       ),
@@ -92,6 +93,7 @@ class _SymptomTrackerScreenState extends State<SymptomTrackerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return Scaffold(
       appBar: AppBar(
         title: Text('দৈনিক লক্ষণ ট্র্যাকার'),
@@ -102,9 +104,9 @@ class _SymptomTrackerScreenState extends State<SymptomTrackerScreen> {
         label: Text('লক্ষণ লিখুন'),
       ),
       body: _loading
-          ? Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? Center(child: CircularProgressIndicator(color: p.primary))
           : RefreshIndicator(
-              color: AppColors.primary,
+              color: p.primary,
               onRefresh: _load,
               child: ListView(
                 padding: EdgeInsets.fromLTRB(16, 12, 16, 90),
@@ -128,7 +130,7 @@ class _SymptomTrackerScreenState extends State<SymptomTrackerScreen> {
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
+                        color: p.textPrimary,
                       ),
                     ),
                     SizedBox(height: 10),
@@ -141,6 +143,7 @@ class _SymptomTrackerScreenState extends State<SymptomTrackerScreen> {
   }
 
   Widget _buildSummaryStrip() {
+    final p = context.palette;
     final subset = _entries.take(7).toList();
     final avgOverall =
         subset.map((e) => e.overallSeverity).reduce((a, b) => a + b) /
@@ -156,24 +159,25 @@ class _SymptomTrackerScreenState extends State<SymptomTrackerScreen> {
         _statBox(
           'গড় তীব্রতা',
           BnFormat.decimal(avgOverall),
-          AppColors.forSeverity(avgOverall),
+          p.forSeverity(avgOverall),
         ),
         SizedBox(width: 8),
-        _statBox('গড় চুলকানি', BnFormat.decimal(avgItch), AppColors.primary),
+        _statBox('গড় চুলকানি', BnFormat.decimal(avgItch), p.primary),
         SizedBox(width: 8),
-        _statBox('ঘুমের মান', BnFormat.decimal(avgSleep), AppColors.severityLow),
+        _statBox('ঘুমের মান', BnFormat.decimal(avgSleep), p.severityLow),
       ],
     );
   }
 
   Widget _statBox(String label, String val, Color color) {
+    final p = context.palette;
     return Expanded(
       child: Container(
         padding: EdgeInsets.symmetric(vertical: 12, horizontal: 8),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: p.surface,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: p.border),
         ),
         child: Column(
           children: [
@@ -188,7 +192,7 @@ class _SymptomTrackerScreenState extends State<SymptomTrackerScreen> {
             SizedBox(height: 2),
             Text(
               label,
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              style: TextStyle(fontSize: 12, color: p.textSecondary),
             ),
           ],
         ),
@@ -197,9 +201,11 @@ class _SymptomTrackerScreenState extends State<SymptomTrackerScreen> {
   }
 
   Widget _buildChartCard() {
+    final p = context.palette;
     final sorted = List<SymptomEntry>.from(_entries)
       ..sort((a, b) => a.date.compareTo(b.date));
-    final recent = sorted.length > 14 ? sorted.sublist(sorted.length - 14) : sorted;
+    final recent =
+        sorted.length > 14 ? sorted.sublist(sorted.length - 14) : sorted;
 
     final labels = ['সামগ্রিক', 'চুলকানি', 'লালচে', 'আঁশ'];
 
@@ -231,7 +237,7 @@ class _SymptomTrackerScreenState extends State<SymptomTrackerScreen> {
                 child: Center(
                   child: Text(
                     'গ্রাফ তৈরির জন্য কমপক্ষে ২টি লগ প্রয়োজন।',
-                    style: TextStyle(color: AppColors.textSecondary),
+                    style: TextStyle(color: p.textSecondary),
                   ),
                 ),
               )
@@ -247,14 +253,16 @@ class _SymptomTrackerScreenState extends State<SymptomTrackerScreen> {
                       horizontalInterval: 2.5,
                       drawVerticalLine: false,
                       getDrawingHorizontalLine: (_) => FlLine(
-                        color: AppColors.border,
+                        color: p.border,
                         strokeWidth: 1,
                       ),
                     ),
                     borderData: FlBorderData(show: false),
                     titlesData: FlTitlesData(
-                      topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                      rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                      topTitles:
+                          AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                      rightTitles:
+                          AxisTitles(sideTitles: SideTitles(showTitles: false)),
                       leftTitles: AxisTitles(
                         sideTitles: SideTitles(
                           showTitles: true,
@@ -264,7 +272,7 @@ class _SymptomTrackerScreenState extends State<SymptomTrackerScreen> {
                             BnFormat.digits(v.toInt()),
                             style: TextStyle(
                               fontSize: 11,
-                              color: AppColors.textMuted,
+                              color: p.textMuted,
                             ),
                           ),
                         ),
@@ -289,7 +297,7 @@ class _SymptomTrackerScreenState extends State<SymptomTrackerScreen> {
                                 ),
                                 style: TextStyle(
                                   fontSize: 10.5,
-                                  color: AppColors.textMuted,
+                                  color: p.textMuted,
                                 ),
                               ),
                             );
@@ -299,7 +307,7 @@ class _SymptomTrackerScreenState extends State<SymptomTrackerScreen> {
                     ),
                     lineTouchData: LineTouchData(
                       touchTooltipData: LineTouchTooltipData(
-                        getTooltipColor: (_) => AppColors.textPrimary,
+                        getTooltipColor: (_) => p.tooltipBg,
                         tooltipRoundedRadius: 10,
                         getTooltipItems: (spots) => spots.map((s) {
                           final item = recent[s.x.toInt()];
@@ -307,7 +315,7 @@ class _SymptomTrackerScreenState extends State<SymptomTrackerScreen> {
                             '${BnFormat.dateShort(BnFormat.parseIsoDate(item.date))}\n${BnFormat.decimal(s.y)} / ১০',
                             TextStyle(
                               fontFamily: AppTheme.fontFamily,
-                              color: Colors.white,
+                              color: p.tooltipText,
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                             ),
@@ -323,12 +331,12 @@ class _SymptomTrackerScreenState extends State<SymptomTrackerScreen> {
                         ),
                         isCurved: true,
                         preventCurveOverShooting: true,
-                        color: AppColors.primary,
+                        color: p.primary,
                         barWidth: 3,
                         dotData: FlDotData(show: true),
                         belowBarData: BarAreaData(
                           show: true,
-                          color: AppColors.primary.withValues(alpha: 0.12),
+                          color: p.primary.withValues(alpha: 0.14),
                         ),
                       ),
                     ],
@@ -342,6 +350,7 @@ class _SymptomTrackerScreenState extends State<SymptomTrackerScreen> {
   }
 
   Widget _buildEntryCard(SymptomEntry entry) {
+    final p = context.palette;
     final dt = BnFormat.parseIsoDate(entry.date);
     return Padding(
       padding: EdgeInsets.only(bottom: 10),
@@ -365,14 +374,14 @@ class _SymptomTrackerScreenState extends State<SymptomTrackerScreen> {
                             style: TextStyle(
                               fontSize: 14.5,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
+                              color: p.textPrimary,
                             ),
                           ),
                           Text(
                             BnFormat.relativeDate(dt),
                             style: TextStyle(
                               fontSize: 12,
-                              color: AppColors.textMuted,
+                              color: p.textMuted,
                             ),
                           ),
                         ],
@@ -383,7 +392,7 @@ class _SymptomTrackerScreenState extends State<SymptomTrackerScreen> {
                       visualDensity: VisualDensity.compact,
                       tooltip: 'মুছে ফেলুন',
                       icon: Icon(Icons.delete_outline,
-                          color: AppColors.textMuted, size: 20),
+                          color: p.textMuted, size: 20),
                       onPressed: () => _deleteEntry(entry),
                     ),
                   ],
@@ -406,7 +415,7 @@ class _SymptomTrackerScreenState extends State<SymptomTrackerScreen> {
                     'স্থান: ${entry.affectedAreas.join(', ')}',
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: AppColors.textSecondary,
+                      color: p.textSecondary,
                     ),
                   ),
                 ],
@@ -418,7 +427,7 @@ class _SymptomTrackerScreenState extends State<SymptomTrackerScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 13,
-                      color: AppColors.textPrimary,
+                      color: p.textPrimary,
                       fontStyle: FontStyle.normal,
                     ),
                   ),
@@ -432,11 +441,12 @@ class _SymptomTrackerScreenState extends State<SymptomTrackerScreen> {
   }
 
   Widget _miniChip(String label, int val) {
+    final p = context.palette;
     return Expanded(
       child: Container(
         padding: EdgeInsets.symmetric(vertical: 5),
         decoration: BoxDecoration(
-          color: AppColors.primarySoft,
+          color: p.primarySoft,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Column(
@@ -446,12 +456,12 @@ class _SymptomTrackerScreenState extends State<SymptomTrackerScreen> {
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w700,
-                color: AppColors.primaryDark,
+                color: p.primaryDark,
               ),
             ),
             Text(
               label,
-              style: TextStyle(fontSize: 10.5, color: AppColors.textSecondary),
+              style: TextStyle(fontSize: 10.5, color: p.textSecondary),
             ),
           ],
         ),

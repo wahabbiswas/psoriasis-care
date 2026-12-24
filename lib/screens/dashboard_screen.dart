@@ -72,6 +72,7 @@ class DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final now = DateTime.now();
     final tipIndex = now.day % AppConstants.dailyTips.length;
     final userName = SettingsService.instance.userName;
@@ -87,7 +88,7 @@ class DashboardScreenState extends State<DashboardScreen> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: p.border),
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(8),
@@ -115,7 +116,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w400,
-                      color: AppColors.textSecondary,
+                      color: p.textSecondary,
                     ),
                   ),
                 ],
@@ -131,15 +132,15 @@ class DashboardScreenState extends State<DashboardScreen> {
                 MaterialPageRoute(builder: (_) => const PdfExportScreen()),
               );
             },
-            icon: Icon(Icons.picture_as_pdf_outlined, color: AppColors.primary),
+            icon: Icon(Icons.picture_as_pdf_outlined, color: p.primary),
           ),
         ],
       ),
       body: RefreshIndicator(
-        color: AppColors.primary,
+        color: p.primary,
         onRefresh: reload,
         child: _loading
-            ? Center(child: CircularProgressIndicator(color: AppColors.primary))
+            ? Center(child: CircularProgressIndicator(color: p.primary))
             : ListView(
                 padding: EdgeInsets.fromLTRB(16, 12, 16, 28),
                 children: [
@@ -177,12 +178,13 @@ class DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildTodayHeroCard() {
+    final p = context.palette;
     final entry = _todayEntry;
     return Container(
       padding: EdgeInsets.all(18),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [AppColors.primary, AppColors.primaryDark],
+          colors: [p.heroStart, p.heroEnd],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -220,7 +222,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                 Container(
                   padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: p.heroButtonBg,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
@@ -249,7 +251,7 @@ class DashboardScreenState extends State<DashboardScreen> {
               'মাত্র ৩০ সেকেন্ডে চুলকানি, লালচে ভাব ও আঁশ ওঠার তথ্য লিখে রাখুন।',
               style: TextStyle(
                 fontSize: 13.5,
-                color: Color(0xFFD9F0EE),
+                color: p.heroSubtext,
                 height: 1.4,
               ),
             ),
@@ -257,8 +259,8 @@ class DashboardScreenState extends State<DashboardScreen> {
             ElevatedButton.icon(
               onPressed: () => _openSymptomForm(),
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: AppColors.primaryDark,
+                backgroundColor: p.heroButtonBg,
+                foregroundColor: p.heroButtonFg,
                 padding: EdgeInsets.symmetric(horizontal: 18, vertical: 11),
               ),
               icon: Icon(Icons.edit_note_rounded, size: 20),
@@ -300,6 +302,7 @@ class DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _heroMetric(String label, int val) {
+    final p = context.palette;
     return Expanded(
       child: Container(
         margin: EdgeInsets.only(right: 6),
@@ -320,7 +323,7 @@ class DashboardScreenState extends State<DashboardScreen> {
             ),
             Text(
               label,
-              style: TextStyle(fontSize: 11.5, color: Color(0xFFD9F0EE)),
+              style: TextStyle(fontSize: 11.5, color: p.heroSubtext),
             ),
           ],
         ),
@@ -329,6 +332,7 @@ class DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildQuickActions() {
+    final p = context.palette;
     return GridView.count(
       crossAxisCount: 2,
       shrinkWrap: true,
@@ -339,8 +343,8 @@ class DashboardScreenState extends State<DashboardScreen> {
       children: [
         _QuickActionTile(
           icon: Icons.bolt_outlined,
-          color: AppColors.severityModerate,
-          bgColor: AppColors.severityModerateBg,
+          color: p.severityModerate,
+          bgColor: p.severityModerateBg,
           title: 'ট্রিগার ডায়েরি',
           subtitle: 'ফ্লেয়ার-আপ কারণ লিখুন',
           onTap: () async {
@@ -352,16 +356,16 @@ class DashboardScreenState extends State<DashboardScreen> {
         ),
         _QuickActionTile(
           icon: Icons.camera_alt_outlined,
-          color: AppColors.primary,
-          bgColor: AppColors.primaryLight,
+          color: p.primary,
+          bgColor: p.primaryLight,
           title: 'ছবি জার্নাল',
           subtitle: 'অগ্রগতি তুলনা করুন',
           onTap: () => widget.onNavigateTab(2),
         ),
         _QuickActionTile(
           icon: Icons.folder_shared_outlined,
-          color: AppColors.info,
-          bgColor: AppColors.infoBg,
+          color: p.info,
+          bgColor: p.infoBg,
           title: 'প্রেসক্রিপশন ভল্ট',
           subtitle: 'সুরক্ষিত কাগজপত্র',
           onTap: () async {
@@ -375,8 +379,8 @@ class DashboardScreenState extends State<DashboardScreen> {
         ),
         _QuickActionTile(
           icon: Icons.menu_book_outlined,
-          color: AppColors.severityLow,
-          bgColor: AppColors.severityLowBg,
+          color: p.severityLow,
+          bgColor: p.severityLowBg,
           title: 'যত্ন নির্দেশিকা',
           subtitle: 'দৈনন্দিন পরামর্শ',
           onTap: () {
@@ -390,6 +394,7 @@ class DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildMiniTrendCard() {
+    final p = context.palette;
     final sorted = List<SymptomEntry>.from(_recentSymptoms)
       ..sort((a, b) => a.date.compareTo(b.date));
 
@@ -399,15 +404,14 @@ class DashboardScreenState extends State<DashboardScreen> {
           padding: EdgeInsets.all(18),
           child: Row(
             children: [
-              Icon(Icons.show_chart_rounded,
-                  size: 36, color: AppColors.primary),
+              Icon(Icons.show_chart_rounded, size: 36, color: p.primary),
               SizedBox(width: 14),
               Expanded(
                 child: Text(
                   'গ্রাফ দেখার জন্য অন্তত ২ দিনের লক্ষণের তথ্য নথিভুক্ত করুন।',
                   style: TextStyle(
                     fontSize: 13.5,
-                    color: AppColors.textSecondary,
+                    color: p.textSecondary,
                   ),
                 ),
               ),
@@ -421,8 +425,8 @@ class DashboardScreenState extends State<DashboardScreen> {
     for (int i = 0; i < sorted.length; i++) {
       spots.add(FlSpot(i.toDouble(), sorted[i].overallSeverity));
     }
-    final avg =
-        sorted.map((e) => e.overallSeverity).reduce((a, b) => a + b) / sorted.length;
+    final avg = sorted.map((e) => e.overallSeverity).reduce((a, b) => a + b) /
+        sorted.length;
 
     return Card(
       child: Padding(
@@ -435,7 +439,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                   'গত ${BnFormat.digits(sorted.length)}টি লগের গড়',
                   style: TextStyle(
                     fontSize: 13.5,
-                    color: AppColors.textSecondary,
+                    color: p.textSecondary,
                   ),
                 ),
                 Spacer(),
@@ -454,14 +458,16 @@ class DashboardScreenState extends State<DashboardScreen> {
                     horizontalInterval: 5,
                     drawVerticalLine: false,
                     getDrawingHorizontalLine: (_) => FlLine(
-                      color: AppColors.border,
+                      color: p.border,
                       strokeWidth: 1,
                     ),
                   ),
                   borderData: FlBorderData(show: false),
                   titlesData: FlTitlesData(
-                    topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                    rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    topTitles:
+                        AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    rightTitles:
+                        AxisTitles(sideTitles: SideTitles(showTitles: false)),
                     leftTitles: AxisTitles(
                       sideTitles: SideTitles(
                         showTitles: true,
@@ -471,7 +477,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                           BnFormat.digits(val.toInt()),
                           style: TextStyle(
                             fontSize: 11.5,
-                            color: AppColors.textMuted,
+                            color: p.textMuted,
                           ),
                         ),
                       ),
@@ -496,7 +502,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                               ),
                               style: TextStyle(
                                 fontSize: 10.5,
-                                color: AppColors.textMuted,
+                                color: p.textMuted,
                               ),
                             ),
                           );
@@ -506,14 +512,14 @@ class DashboardScreenState extends State<DashboardScreen> {
                   ),
                   lineTouchData: LineTouchData(
                     touchTooltipData: LineTouchTooltipData(
-                      getTooltipColor: (_) => AppColors.textPrimary,
+                      getTooltipColor: (_) => p.tooltipBg,
                       tooltipRoundedRadius: 10,
                       getTooltipItems: (touchedSpots) => touchedSpots.map((s) {
                         final item = sorted[s.x.toInt()];
                         return LineTooltipItem(
                           '${BnFormat.dateShort(BnFormat.parseIsoDate(item.date))}\n${BnFormat.decimal(s.y)} / ১০',
                           TextStyle(
-                            color: Colors.white,
+                            color: p.tooltipText,
                             fontFamily: AppTheme.fontFamily,
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -527,12 +533,12 @@ class DashboardScreenState extends State<DashboardScreen> {
                       spots: spots,
                       isCurved: true,
                       preventCurveOverShooting: true,
-                      color: AppColors.primary,
+                      color: p.primary,
                       barWidth: 3,
                       dotData: FlDotData(show: sorted.length <= 10),
                       belowBarData: BarAreaData(
                         show: true,
-                        color: AppColors.primary.withValues(alpha: 0.12),
+                        color: p.primary.withValues(alpha: 0.14),
                       ),
                     ),
                   ],
@@ -546,21 +552,21 @@ class DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildMedicationPreview() {
+    final p = context.palette;
     if (_activeMeds.isEmpty) {
       return Card(
         child: Padding(
           padding: EdgeInsets.all(16),
           child: Row(
             children: [
-              Icon(Icons.alarm_add_outlined,
-                  color: AppColors.textMuted, size: 28),
+              Icon(Icons.alarm_add_outlined, color: p.textMuted, size: 28),
               SizedBox(width: 12),
               Expanded(
                 child: Text(
                   'কোনো সক্রিয় ওষুধের রিমাইন্ডার নেই। সময়মতো ওষুধ মনে রাখতে যোগ করুন।',
                   style: TextStyle(
                     fontSize: 13.5,
-                    color: AppColors.textSecondary,
+                    color: p.textSecondary,
                   ),
                 ),
               ),
@@ -580,31 +586,35 @@ class DashboardScreenState extends State<DashboardScreen> {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
+                  color: p.primaryLight,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(Icons.medication_outlined,
-                    color: AppColors.primaryDark),
+                child: Icon(Icons.medication_outlined, color: p.primaryDark),
               ),
               title: Text(
                 med.name,
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 15,
+                  color: p.textPrimary,
+                ),
               ),
               subtitle: Text(
                 '${med.type}${med.dosage.isEmpty ? "" : " • ${med.dosage}"}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: p.textSecondary),
               ),
               trailing: Container(
                 padding: EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: AppColors.primarySoft,
+                  color: p.primarySoft,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
                   BnFormat.time12(med.hour, med.minute),
                   style: TextStyle(
-                    color: AppColors.primaryDark,
+                    color: p.primaryDark,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                   ),
@@ -618,12 +628,13 @@ class DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildDailyTipCard(String tip) {
+    final p = context.palette;
     return Container(
       padding: EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.primarySoft,
+        color: p.primarySoft,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+        border: Border.all(color: p.primary.withValues(alpha: 0.22)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -631,11 +642,10 @@ class DashboardScreenState extends State<DashboardScreen> {
           Container(
             padding: EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: AppColors.primaryLight,
+              color: p.primaryLight,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(Icons.lightbulb_outline,
-                color: AppColors.primaryDark, size: 22),
+            child: Icon(Icons.lightbulb_outline, color: p.primaryDark, size: 22),
           ),
           SizedBox(width: 12),
           Expanded(
@@ -647,7 +657,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.primaryDark,
+                    color: p.primaryDark,
                   ),
                 ),
                 SizedBox(height: 3),
@@ -655,7 +665,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                   tip,
                   style: TextStyle(
                     fontSize: 13.5,
-                    color: AppColors.textPrimary,
+                    color: p.textPrimary,
                     height: 1.45,
                   ),
                 ),
@@ -682,13 +692,14 @@ class DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _miniStat(String label, int count) {
+    final p = context.palette;
     return Expanded(
       child: Container(
         padding: EdgeInsets.symmetric(vertical: 12, horizontal: 6),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: p.surface,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: p.border),
         ),
         child: Column(
           children: [
@@ -697,7 +708,7 @@ class DashboardScreenState extends State<DashboardScreen> {
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
-                color: AppColors.primary,
+                color: p.primary,
               ),
             ),
             Text(
@@ -706,7 +717,7 @@ class DashboardScreenState extends State<DashboardScreen> {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 11.5,
-                color: AppColors.textSecondary,
+                color: p.textSecondary,
               ),
             ),
           ],
@@ -735,6 +746,7 @@ class _QuickActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return Card(
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -765,7 +777,7 @@ class _QuickActionTile extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
+                        color: p.textPrimary,
                       ),
                     ),
                     Text(
@@ -774,7 +786,7 @@ class _QuickActionTile extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 11.5,
-                        color: AppColors.textMuted,
+                        color: p.textMuted,
                       ),
                     ),
                   ],

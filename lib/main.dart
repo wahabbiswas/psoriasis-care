@@ -37,23 +37,47 @@ class PsoriasisCareApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final accepted = SettingsService.instance.disclaimerAccepted;
 
-    return MaterialApp(
-      title: '${AppConstants.appNameBn} (${AppConstants.appNameEn})',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      locale: const Locale('bn', 'BD'),
-      supportedLocales: const [
-        Locale('bn', 'BD'),
-        Locale('en', 'US'),
-      ],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      home: accepted
-          ? const HomeShell()
-          : const DisclaimerScreen(isGate: true),
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: SettingsService.instance.themeModeNotifier,
+      builder: (context, themeMode, _) {
+        return MaterialApp(
+          title: '${AppConstants.appNameBn} (${AppConstants.appNameEn})',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: themeMode,
+          locale: const Locale('bn', 'BD'),
+          supportedLocales: const [
+            Locale('bn', 'BD'),
+            Locale('en', 'US'),
+          ],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          builder: (context, child) {
+            final isDark = Theme.of(context).brightness == Brightness.dark;
+            final palette = context.palette;
+            final overlay = SystemUiOverlayStyle(
+              statusBarColor: Colors.transparent,
+              statusBarIconBrightness:
+                  isDark ? Brightness.light : Brightness.dark,
+              statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+              systemNavigationBarColor: palette.surface,
+              systemNavigationBarIconBrightness:
+                  isDark ? Brightness.light : Brightness.dark,
+            );
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: overlay,
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
+          home: accepted
+              ? const HomeShell()
+              : const DisclaimerScreen(isGate: true),
+        );
+      },
     );
   }
 }

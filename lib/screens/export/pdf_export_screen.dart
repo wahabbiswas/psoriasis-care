@@ -136,6 +136,7 @@ class _PdfExportScreenState extends State<PdfExportScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final ranges = <int, String>{
       7: 'গত ৭ দিন',
       30: 'গত ৩০ দিন',
@@ -151,16 +152,15 @@ class _PdfExportScreenState extends State<PdfExportScreen> {
           Container(
             padding: EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: AppColors.primarySoft,
+              color: p.primarySoft,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: AppColors.primary.withValues(alpha: 0.2),
+                color: p.primary.withValues(alpha: 0.22),
               ),
             ),
             child: Row(
               children: [
-                Icon(Icons.picture_as_pdf_rounded,
-                    color: AppColors.primary, size: 36),
+                Icon(Icons.picture_as_pdf_rounded, color: p.primary, size: 36),
                 SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -171,7 +171,7 @@ class _PdfExportScreenState extends State<PdfExportScreen> {
                         style: TextStyle(
                           fontSize: 15.5,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.primaryDark,
+                          color: p.primaryDark,
                         ),
                       ),
                       SizedBox(height: 2),
@@ -179,7 +179,7 @@ class _PdfExportScreenState extends State<PdfExportScreen> {
                         'সঠিক বাংলা যুক্তাক্ষরসহ চার্ট, লক্ষণের সারণি, ট্রিগার, ওষুধ ও ছবি যুক্ত হয়ে A4 পিডিএফ তৈরি হবে।',
                         style: TextStyle(
                           fontSize: 12.5,
-                          color: AppColors.textSecondary,
+                          color: p.textSecondary,
                           height: 1.4,
                         ),
                       ),
@@ -192,7 +192,11 @@ class _PdfExportScreenState extends State<PdfExportScreen> {
           SizedBox(height: 18),
           Text(
             'সময়কাল নির্বাচন করুন',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: p.textPrimary,
+            ),
           ),
           SizedBox(height: 8),
           Wrap(
@@ -230,7 +234,6 @@ class _PdfExportScreenState extends State<PdfExportScreen> {
                   title: Text('অগ্রগতির ছবি যুক্ত করুন'),
                   subtitle: Text('সর্বোচ্চ ১২টি ছবি গ্রিড আকারে যুক্ত হবে'),
                   value: _includePhotos,
-                  activeColor: AppColors.primary,
                   onChanged: (v) => setState(() => _includePhotos = v),
                 ),
                 Divider(height: 1),
@@ -238,7 +241,6 @@ class _PdfExportScreenState extends State<PdfExportScreen> {
                   title: Text('প্রেসক্রিপশন যুক্ত করুন'),
                   subtitle: Text('সর্বোচ্চ ৮টি প্রেসক্রিপশন যুক্ত হবে'),
                   value: _includePrescriptions,
-                  activeColor: AppColors.primary,
                   onChanged: (v) => setState(() => _includePrescriptions = v),
                 ),
               ],
@@ -255,7 +257,7 @@ class _PdfExportScreenState extends State<PdfExportScreen> {
                       height: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: p.onPrimary,
                       ),
                     )
                   : Icon(Icons.visibility_outlined),
