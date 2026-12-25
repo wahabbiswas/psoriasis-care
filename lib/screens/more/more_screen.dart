@@ -201,8 +201,9 @@ class _MoreScreenState extends State<MoreScreen> {
         '${BnFormat.digits(summary.symptomsCount)} লক্ষণ, '
         '${BnFormat.digits(summary.triggersCount)} ট্রিগার, '
         '${BnFormat.digits(summary.medicationsCount)} ওষুধ, '
-        '${BnFormat.digits(summary.photosCount)} ছবি ও '
-        '${BnFormat.digits(summary.prescriptionsCount)} প্রেসক্রিপশন$skippedNote।',
+        '${BnFormat.digits(summary.photosCount)} ছবি, '
+        '${BnFormat.digits(summary.prescriptionsCount)} প্রেসক্রিপশন ও '
+        '${BnFormat.digits(summary.personalNotesCount)} নোট$skippedNote।',
       );
     } on DriveBackupException catch (e) {
       _showSnack(e.message, isError: true);
@@ -281,8 +282,9 @@ class _MoreScreenState extends State<MoreScreen> {
         '${BnFormat.digits(summary.symptomsCount)} লক্ষণ, '
         '${BnFormat.digits(summary.triggersCount)} ট্রিগার, '
         '${BnFormat.digits(summary.medicationsCount)} ওষুধ, '
-        '${BnFormat.digits(summary.photosCount)} ছবি ও '
-        '${BnFormat.digits(summary.prescriptionsCount)} প্রেসক্রিপশন।',
+        '${BnFormat.digits(summary.photosCount)} ছবি, '
+        '${BnFormat.digits(summary.prescriptionsCount)} প্রেসক্রিপশন ও '
+        '${BnFormat.digits(summary.personalNotesCount)} নোট।',
       );
     } on DriveBackupException catch (e) {
       _showSnack(e.message, isError: true);
@@ -368,6 +370,7 @@ class _MoreScreenState extends State<MoreScreen> {
                           _countBadge(p, 'ছবি', preview.photosCount),
                           _countBadge(
                               p, 'প্রেসক্রিপশন', preview.prescriptionsCount),
+                          _countBadge(p, 'নোট', preview.personalNotesCount),
                         ],
                       ),
                     ],
@@ -389,7 +392,7 @@ class _MoreScreenState extends State<MoreScreen> {
                       SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'রিস্টোর করলে ফোনের বর্তমান লক্ষণ, ট্রিগার, ওষুধ, ছবি, প্রেসক্রিপশন ও প্রোফাইল তথ্য এই ক্লাউড ব্যাকআপ দিয়ে প্রতিস্থাপিত হবে।',
+                          'রিস্টোর করলে ফোনের বর্তমান লক্ষণ, ট্রিগার, ওষুধ, ছবি, প্রেসক্রিপশন, ব্যক্তিগত নোট ও প্রোফাইল তথ্য এই ক্লাউড ব্যাকআপ দিয়ে প্রতিস্থাপিত হবে।',
                           style: TextStyle(
                             fontSize: 12.5,
                             color: p.accentText,
@@ -501,7 +504,7 @@ class _MoreScreenState extends State<MoreScreen> {
                   p,
                   Icons.phone_android_outlined,
                   'ডিভাইসে অফলাইন সংরক্ষণ',
-                  'আপনার সব লক্ষণ, ট্রিগার, ওষুধ, ছবি ও প্রেসক্রিপশন ডিফল্টভাবে শুধু আপনার ফোনের SQLite ও Hive ডাটাবেসে সংরক্ষিত থাকে।',
+                  'আপনার সব লক্ষণ, ট্রিগার, ওষুধ, ছবি, প্রেসক্রিপশন ও ব্যক্তিগত নোট ডিফল্টভাবে শুধু আপনার ফোনের SQLite ও Hive ডাটাবেসে সংরক্ষিত থাকে।',
                 ),
                 _privacyPoint(
                   p,

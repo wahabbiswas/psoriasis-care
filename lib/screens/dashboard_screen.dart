@@ -15,6 +15,7 @@ import 'export/pdf_export_screen.dart';
 import 'guide/care_guide_screen.dart';
 import 'prescriptions/prescription_vault_screen.dart';
 import 'symptoms/symptom_entry_form.dart';
+import 'tips/tips_screen.dart';
 import 'triggers/trigger_diary_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -313,60 +314,81 @@ class DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildQuickActions(AppPalette p) {
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 10,
-      crossAxisSpacing: 10,
-      childAspectRatio: 2.05,
+    return Column(
       children: [
-        _QuickActionTile(
-          icon: Icons.bolt_outlined,
-          color: p.severityModerate,
-          bgColor: p.severityModerateBg,
-          title: 'ট্রিগার ডায়েরি',
-          subtitle: 'ফ্লেয়ার-আপ কারণ লিখুন',
-          onTap: () async {
-            await Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const TriggerDiaryScreen()),
-            );
-            reload();
-          },
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 2.05,
+          children: [
+            _QuickActionTile(
+              icon: Icons.bolt_outlined,
+              color: p.severityModerate,
+              bgColor: p.severityModerateBg,
+              title: 'ট্রিগার ডায়েরি',
+              subtitle: 'ফ্লেয়ার-আপ কারণ লিখুন',
+              onTap: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const TriggerDiaryScreen()),
+                );
+                reload();
+              },
+            ),
+            _QuickActionTile(
+              icon: Icons.camera_alt_outlined,
+              color: p.primary,
+              bgColor: p.primaryLight,
+              title: 'ছবি জার্নাল',
+              subtitle: 'অগ্রগতি তুলনা করুন',
+              onTap: () => widget.onNavigateTab(2),
+            ),
+            _QuickActionTile(
+              icon: Icons.folder_shared_outlined,
+              color: p.info,
+              bgColor: p.infoBg,
+              title: 'প্রেসক্রিপশন ভল্ট',
+              subtitle: 'সুরক্ষিত কাগজপত্র',
+              onTap: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const PrescriptionVaultScreen(),
+                  ),
+                );
+                reload();
+              },
+            ),
+            _QuickActionTile(
+              icon: Icons.menu_book_outlined,
+              color: p.severityLow,
+              bgColor: p.severityLowBg,
+              title: 'যত্ন নির্দেশিকা',
+              subtitle: 'দৈনন্দিন পরামর্শ',
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const CareGuideScreen()),
+                );
+              },
+            ),
+          ],
         ),
+        SizedBox(height: 10),
         _QuickActionTile(
-          icon: Icons.camera_alt_outlined,
-          color: p.primary,
-          bgColor: p.primaryLight,
-          title: 'ছবি জার্নাল',
-          subtitle: 'অগ্রগতি তুলনা করুন',
-          onTap: () => widget.onNavigateTab(2),
-        ),
-        _QuickActionTile(
-          icon: Icons.folder_shared_outlined,
-          color: p.info,
-          bgColor: p.infoBg,
-          title: 'প্রেসক্রিপশন ভল্ট',
-          subtitle: 'সুরক্ষিত কাগজপত্র',
+          icon: Icons.tips_and_updates_outlined,
+          color: p.accent,
+          bgColor: p.accentLight,
+          title: 'টিপস',
+          subtitle: 'সবার টিপস ও ব্যক্তিগত নোট',
+          trailing: Icon(Icons.chevron_right_rounded, color: p.textMuted),
           onTap: () async {
             await Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (_) => const PrescriptionVaultScreen(),
+                builder: (_) => TipsScreen(onNotesChanged: reload),
               ),
             );
             reload();
-          },
-        ),
-        _QuickActionTile(
-          icon: Icons.menu_book_outlined,
-          color: p.severityLow,
-          bgColor: p.severityLowBg,
-          title: 'যত্ন নির্দেশিকা',
-          subtitle: 'দৈনন্দিন পরামর্শ',
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const CareGuideScreen()),
-            );
           },
         ),
       ],
@@ -721,6 +743,7 @@ class _QuickActionTile extends StatelessWidget {
   final String title;
   final String subtitle;
   final VoidCallback onTap;
+  final Widget? trailing;
 
   const _QuickActionTile({
     required this.icon,
@@ -729,6 +752,7 @@ class _QuickActionTile extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.trailing,
   });
 
   @override
@@ -779,6 +803,10 @@ class _QuickActionTile extends StatelessWidget {
                   ],
                 ),
               ),
+              if (trailing != null) ...[
+                SizedBox(width: 6),
+                trailing!,
+              ],
             ],
           ),
         ),

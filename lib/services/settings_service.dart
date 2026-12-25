@@ -18,6 +18,9 @@ class SettingsService {
   static const String _keyGoogleDisplayName = 'google_display_name';
   static const String _keyLastBackupTime = 'last_backup_time';
   static const String _keyLastBackupSizeBytes = 'last_backup_size_bytes';
+  static const String _keyCachedPublicTipsJson = 'cached_public_tips_json';
+  static const String _keyCachedPublicTipsFetchedAt =
+      'cached_public_tips_fetched_at';
 
   static const List<int> backupReminderFrequencyOptions = [1, 3, 7, 30];
 
@@ -187,5 +190,25 @@ class SettingsService {
     if (map['notifications_enabled'] is bool) {
       await setNotificationsEnabled(map['notifications_enabled'] as bool);
     }
+  }
+
+  String get cachedPublicTipsJson =>
+      _requireBox.get(_keyCachedPublicTipsJson, defaultValue: '') as String;
+
+  DateTime? get cachedPublicTipsFetchedAt {
+    final raw = _requireBox.get(_keyCachedPublicTipsFetchedAt) as String?;
+    if (raw == null || raw.isEmpty) return null;
+    return DateTime.tryParse(raw);
+  }
+
+  Future<void> setCachedPublicTips({
+    required String jsonBody,
+    required DateTime fetchedAt,
+  }) async {
+    await _requireBox.put(_keyCachedPublicTipsJson, jsonBody);
+    await _requireBox.put(
+      _keyCachedPublicTipsFetchedAt,
+      fetchedAt.toIso8601String(),
+    );
   }
 }
