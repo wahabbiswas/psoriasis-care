@@ -1,0 +1,243 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:psoriasis_care/models/personal_note.dart';
+import 'package:psoriasis_care/models/public_tip.dart';
+import 'package:psoriasis_care/services/public_tips_service.dart';
+
+void main() {
+  group('PublicTipsService & PublicTip', () {
+    test('parses object wrapper with tips list accurately', () {
+      const jsonStr = '''
+      {
+        "version": 1,
+        "tips": [
+          {
+            "id": "t1",
+            "category": "ত্বকের যত্ন",
+            "title": "ময়েশ্চারাইজার",
+            "content": "গোসলের পরপর লাগান।",
+            "author": "টিম",
+            "date": "2026-12-25"
+          },
+          {
+            "title": "",
+            "content": ""
+          }
+        ]
+      }
+      ''';
+
+      final tips = PublicTipsService.parseTipsJson(jsonStr);
+      expect(tips.length, 1);
+      expect(tips.first.id, 't1');
+      expect(tips.first.category, 'ত্বকের যত্ন');
+      expect(tips.first.title, 'ময়েশ্চারাইজার');
+      expect(tips.first.content, 'গোসলের পরপর লাগান।');
+      expect(tips.first.author, 'টিম');
+    });
+
+    test('parses top-level array with safe defaults', () {
+      const jsonStr = '[{"body": "পর্যাপ্ত পানি পান করুন।"}]';
+      final tips = PublicTipsService.parseTipsJson(jsonStr);
+      expect(tips.length, 1);
+      expect(tips.first.id, 'tip_0');
+      expect(tips.first.category, 'ত্বকের যত্ন');
+      expect(tips.first.content, 'পর্যাপ্ত পানি পান করুন।');
+      expect(PublicTip.fromJson(tips.first.toJson()).content,
+          'পর্যাপ্ত পানি পান করুন।');
+    });
+
+    test('throws FormatException on invalid JSON structure', () {
+      expect(
+        () => PublicTipsService.parseTipsJson('{"hello": "world"}'),
+        throwsFormatException,
+      );
+    });
+
+    test('resolves main feed first with feature-branch fallback', () {
+      final urls = PublicTipsService.resolveCandidateUrls();
+      expect(urls.first, contains('/main/public/tips.json'));
+      expect(urls.length, greaterThanOrEqualTo(2));
+      expect(urls[1], contains('/feat/tips-card-and-notes/public/tips.json'));
+    });
+
+    test('keeps custom feedUrl isolated when no fallbacks are given', () {
+      final urls = PublicTipsService.resolveCandidateUrls(
+        feedUrl: 'https://example.com/custom-tips.json',
+      );
+      expect(urls, ['https://example.com/custom-tips.json']);
+    });
+
+    test('falls back to secondary URL when primary returns HTTP 404', () async {
+      final requestedUrls = <String>[];
+      String? savedBody;
+      const sampleJson =
+          '{"version":1,"tips":[{"id":"t1","category":"ত্বকের যত্ন","title":"টিপস","content":"ময়েশ্চারাইজার ব্যবহার করুন।"}]}';
+
+      final mockClient = MockClient((request) async {
+        requestedUrls.add(request.url.toString());
+        if (request.url.toString().contains('/main/')) {
+          return http.Response('Not Found', 404);
+        }
+        return http.Response.bytes(
+          utf8.encode(sampleJson),
+          200,
+          headers: const {'content-type': 'text/plain; charset=utf-8'},
+        );
+      });
+
+      final result = await PublicTipsService.instance.fetchTips(
+        feedUrl: 'https://example.com/main/public/tips.json',
+        fallbackFeedUrls: const ['https://example.com/feat/public/tips.json'],
+        client: mockClient,
+        cacheLoader: () => const PublicTipsResult(
+          tips: [],
+          fetchedAt: null,
+          fromCache: true,
+        ),
+        cacheSaver: ({required String jsonBody, required DateTime fetchedAt}) async {
+          savedBody = jsonBody;
+        },
+      );
+
+      expect(requestedUrls, [
+        'https://example.com/main/public/tips.json',
+        'https://example.com/feat/public/tips.json',
+      ]);
+      expect(result.fromCache, isFalse);
+      expect(result.errorMessage, isNull);
+      expect(result.tips.length, 1);
+      expect(result.tips.first.content, 'ময়েশ্চারাইজার ব্যবহার করুন।');
+      expect(savedBody, sampleJson);
+    });
+
+    test('returns cached tips with Bengali HTTP 404 error when all URLs fail',
+        () async {
+      const cachedTip = PublicTip(
+        id: 'c1',
+        title: 'ক্যাশড টিপস',
+        content: 'পর্যাপ্ত পানি পান করুন।',
+        category: 'খাবার/ট্রিগার',
+      );
+      final cachedTime = DateTime(2026, 12, 24, 10, 0);
+
+      final mockClient = MockClient((_) async => http.Response('Not Found', 404));
+
+      final result = await PublicTipsService.instance.fetchTips(
+        feedUrl: 'https://example.com/main/public/tips.json',
+        fallbackFeedUrls: const ['https://example.com/feat/public/tips.json'],
+        client: mockClient,
+        cacheLoader: () => PublicTipsResult(
+          tips: [cachedTip],
+          fetchedAt: cachedTime,
+          fromCache: true,
+        ),
+        cacheSaver: ({required String jsonBody, required DateTime fetchedAt}) async {},
+      );
+
+      expect(result.fromCache, isTrue);
+      expect(result.tips, hasLength(1));
+      expect(result.tips.first.id, 'c1');
+      expect(result.fetchedAt, cachedTime);
+      expect(result.errorMessage, contains('HTTP 404'));
+      expect(result.errorMessage, contains('সংরক্ষিত টিপস'));
+    });
+
+    test('returns clear Bengali HTTP 404 error when cache is empty', () async {
+      final mockClient = MockClient((_) async => http.Response('Not Found', 404));
+
+      final result = await PublicTipsService.instance.fetchTips(
+        feedUrl: 'https://example.com/missing.json',
+        client: mockClient,
+        cacheLoader: () => const PublicTipsResult(
+          tips: [],
+          fetchedAt: null,
+          fromCache: true,
+        ),
+        cacheSaver: ({required String jsonBody, required DateTime fetchedAt}) async {},
+      );
+
+      expect(result.fromCache, isTrue);
+      expect(result.tips, isEmpty);
+      expect(result.errorMessage, contains('HTTP 404'));
+    });
+
+    test('returns cached tips with offline message on network failure',
+        () async {
+      const cachedTip = PublicTip(
+        id: 'c2',
+        title: 'অফলাইন টিপস',
+        content: 'সুতির পোশাক পরুন।',
+        category: 'ত্বকের যত্ন',
+      );
+      final mockClient = MockClient((_) async => throw Exception('offline'));
+
+      final result = await PublicTipsService.instance.fetchTips(
+        feedUrl: 'https://example.com/tips.json',
+        client: mockClient,
+        cacheLoader: () => PublicTipsResult(
+          tips: [cachedTip],
+          fetchedAt: null,
+          fromCache: true,
+        ),
+        cacheSaver: ({required String jsonBody, required DateTime fetchedAt}) async {},
+      );
+
+      expect(result.fromCache, isTrue);
+      expect(result.tips, hasLength(1));
+      expect(result.errorMessage, contains('ইন্টারনেট সংযোগ নেই'));
+    });
+  });
+
+  group('PersonalNote', () {
+    test('serializes and deserializes with pinned flag and timestamps', () {
+      final created = DateTime(2026, 12, 25, 9, 30);
+      final updated = DateTime(2026, 12, 25, 11, 15);
+      final note = PersonalNote(
+        id: 7,
+        title: 'ডাক্তারের প্রশ্ন',
+        content: 'নতুন ক্রিম কতদিন লাগাবো?',
+        category: 'ডাক্তারের পরামর্শ',
+        isPinned: true,
+        createdAt: created,
+        updatedAt: updated,
+      );
+
+      final map = note.toMap();
+      expect(map['is_pinned'], 1);
+      final restored = PersonalNote.fromMap(map);
+      expect(restored.id, 7);
+      expect(restored.title, 'ডাক্তারের প্রশ্ন');
+      expect(restored.category, 'ডাক্তারের পরামর্শ');
+      expect(restored.isPinned, isTrue);
+      expect(restored.createdAt, created);
+      expect(restored.updatedAt, updated);
+    });
+
+    test('handles missing optional fields cleanly for backup compatibility', () {
+      final restored = PersonalNote.fromMap({
+        'title': 'পুরানো নোট',
+        'content': 'টেস্ট',
+      });
+      expect(restored.isPinned, isFalse);
+      expect(restored.category, 'অন্যান্য');
+      expect(restored.title, 'পুরানো নোট');
+    });
+
+    test('older backup payload without personal_notes defaults to empty list',
+        () {
+      final decoded = <String, dynamic>{
+        'schema_version': 1,
+        'symptoms': <dynamic>[],
+      };
+      final notes = ((decoded['personal_notes'] as List<dynamic>?) ?? [])
+          .whereType<Map<String, dynamic>>()
+          .map(PersonalNote.fromMap)
+          .toList();
+      expect(notes, isEmpty);
+    });
+  });
+}
