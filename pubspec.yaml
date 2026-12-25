@@ -43,6 +43,11 @@ dependencies:
   image: 4.3.0
   url_launcher: 6.3.1
 
+  # Optional Firebase Auth + Cloud Firestore for admin direct-publish public tips
+  firebase_core: 3.10.0
+  firebase_auth: 5.4.0
+  cloud_firestore: 5.6.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

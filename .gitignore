@@ -40,3 +40,7 @@ pubspec.lock
 **/android/key.properties
 **/*.jks
 **/*.keystore
+
+# Local Firebase configuration (never commit project keys/configs)
+android/app/google-services.json
+lib/firebase_options.dart
