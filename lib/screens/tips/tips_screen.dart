@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../models/personal_note.dart';
 import '../../models/public_tip.dart';
 import '../../services/database_helper.dart';
+import '../../services/firebase_tips_service.dart';
 import '../../services/public_tips_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/bengali_format.dart';
@@ -40,6 +41,12 @@ class _TipsScreenState extends State<TipsScreen>
   bool _notesLoading = true;
   String _noteCategory = 'সব';
 
+  bool get _isAdmin => FirebaseTipsService.instance.isAdmin;
+
+  void _onAdminChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
@@ -47,12 +54,15 @@ class _TipsScreenState extends State<TipsScreen>
     _tabController.addListener(() {
       if (mounted) setState(() {});
     });
+    FirebaseTipsService.instance.isAdminNotifier.addListener(_onAdminChanged);
     _initPublicTips();
     _loadNotes();
   }
 
   @override
   void dispose() {
+    FirebaseTipsService.instance.isAdminNotifier
+        .removeListener(_onAdminChanged);
     _tabController.dispose();
     _publicSearchCtrl.dispose();
     _noteSearchCtrl.dispose();
@@ -69,7 +79,7 @@ class _TipsScreenState extends State<TipsScreen>
         _publicLoading = cached.tips.isEmpty;
       });
     }
-    await _refreshPublicTips(silentIfCached: cached.tips.isNotEmpty);
+    await _refreshPublicTips(silentIfCached: cached.tips.isEmpty);
   }
 
   Future<void> _refreshPublicTips({bool silentIfCached = false}) async {
@@ -79,7 +89,7 @@ class _TipsScreenState extends State<TipsScreen>
         _publicError = null;
       });
     }
-    final result = await PublicTipsService.instance.fetchTips();
+    final result = await FirebaseTipsService.instance.fetchPublicTips();
     if (!mounted) return;
     setState(() {
       _publicTips = result.tips;
@@ -223,6 +233,98 @@ class _TipsScreenState extends State<TipsScreen>
         onShowFeedback: _showSnack,
       ),
     );
+  }
+
+  Future<void> _openAdminLogin() async {
+    if (!FirebaseTipsService.instance.isAvailable) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Firebase কনফিগার করা নেই'),
+          content: const Text(
+            'সরাসরি টিপস প্রকাশের জন্য এই বিল্ডে Firebase Auth ও Cloud Firestore কনফিগার করতে হবে। '
+            'বর্তমানে অ্যাপটি অফলাইন ক্যাশ ও GitHub টিপস ফিডে চলছে।\n\n'
+            'সেটআপের জন্য README.md-এর Firebase নির্দেশনা দেখুন।',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('ঠিক আছে'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => const _AdminLoginDialog(),
+    );
+    if (ok == true && mounted) {
+      _showSnack('অ্যাডমিন হিসেবে লগইন সফল হয়েছে।');
+      await _refreshPublicTips(silentIfCached: true);
+    }
+  }
+
+  Future<void> _signOutAdmin() async {
+    await FirebaseTipsService.instance.signOutAdmin();
+    if (!mounted) return;
+    _showSnack('অ্যাডমিন অ্যাকাউন্ট থেকে লগআউট হয়েছে।');
+  }
+
+  Future<void> _openAdminTipEditor({PublicTip? existing}) async {
+    if (!_isAdmin) {
+      _showSnack('শুধুমাত্র অনুমোদিত অ্যাডমিন টিপস প্রকাশ করতে পারবেন।',
+          isError: true);
+      return;
+    }
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _AdminTipEditorSheet(existing: existing),
+    );
+    if (saved == true && mounted) {
+      _showSnack(existing == null
+          ? 'নতুন টিপস সরাসরি প্রকাশিত হয়েছে।'
+          : 'টিপস সফলভাবে আপডেট হয়েছে।');
+      await _refreshPublicTips(silentIfCached: true);
+    }
+  }
+
+  Future<void> _deletePublicTip(PublicTip tip) async {
+    if (!_isAdmin) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('টিপস মুছে ফেলবেন?'),
+        content: Text('"${tip.title}" সবার টিপস থেকে স্থায়ীভাবে মুছে যাবে।'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('বাতিল'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('মুছে ফেলুন'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await FirebaseTipsService.instance.deleteTip(tip.id);
+      if (!mounted) return;
+      _showSnack('টিপসটি মুছে ফেলা হয়েছে।');
+      await _refreshPublicTips(silentIfCached: true);
+    } on FirebaseTipsException catch (e) {
+      _showSnack(e.message, isError: true);
+    }
   }
 
   Future<void> _openNoteEditor({PersonalNote? existing}) async {
@@ -440,7 +542,13 @@ class _TipsScreenState extends State<TipsScreen>
               tooltip: 'টিপস প্রকাশ ও রিফ্রেশ',
               icon: Icon(Icons.more_vert, color: p.textPrimary),
               onSelected: (value) {
-                if (value == 'publish') {
+                if (value == 'admin_publish') {
+                  _openAdminTipEditor();
+                } else if (value == 'admin_login') {
+                  _openAdminLogin();
+                } else if (value == 'admin_logout') {
+                  _signOutAdmin();
+                } else if (value == 'publish') {
                   _openAuthorPublishHelper();
                 } else if (value == 'github') {
                   _openGitHubTipsEditor();
@@ -448,8 +556,37 @@ class _TipsScreenState extends State<TipsScreen>
                   _refreshPublicTips();
                 }
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(
+              itemBuilder: (_) => [
+                if (_isAdmin) ...[
+                  const PopupMenuItem(
+                    value: 'admin_publish',
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      leading: Icon(Icons.add_comment_outlined),
+                      title: Text('সরাসরি টিপস প্রকাশ করুন'),
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'admin_logout',
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      leading: Icon(Icons.logout_outlined),
+                      title: Text('অ্যাডমিন লগআউট'),
+                    ),
+                  ),
+                ] else
+                  const PopupMenuItem(
+                    value: 'admin_login',
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      leading: Icon(Icons.admin_panel_settings_outlined),
+                      title: Text('অ্যাডমিন লগইন'),
+                    ),
+                  ),
+                const PopupMenuItem(
                   value: 'publish',
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
@@ -458,7 +595,7 @@ class _TipsScreenState extends State<TipsScreen>
                     title: Text('লেখকের টিপস তৈরি ও প্রকাশ'),
                   ),
                 ),
-                PopupMenuItem(
+                const PopupMenuItem(
                   value: 'github',
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
@@ -467,7 +604,7 @@ class _TipsScreenState extends State<TipsScreen>
                     title: Text('GitHub এডিটর খুলুন'),
                   ),
                 ),
-                PopupMenuItem(
+                const PopupMenuItem(
                   value: 'refresh',
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
@@ -526,7 +663,13 @@ class _TipsScreenState extends State<TipsScreen>
               icon: Icon(Icons.note_add_outlined),
               label: Text('নতুন নোট'),
             )
-          : null,
+          : (_isAdmin
+              ? FloatingActionButton.extended(
+                  onPressed: () => _openAdminTipEditor(),
+                  icon: Icon(Icons.publish_outlined),
+                  label: Text('টিপস প্রকাশ'),
+                )
+              : null),
     );
   }
 
@@ -543,8 +686,53 @@ class _TipsScreenState extends State<TipsScreen>
       onRefresh: () => _refreshPublicTips(),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 12, 16, _isAdmin ? 88 : 24),
         children: [
+          if (_isAdmin) ...[
+            Container(
+              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              margin: EdgeInsets.only(bottom: 10),
+              decoration: BoxDecoration(
+                color: p.primarySoft,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: p.primary.withValues(alpha: 0.3)),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.admin_panel_settings_outlined,
+                    size: 18,
+                    color: p.primaryDark,
+                  ),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      FirebaseTipsService.instance.adminEmail.isNotEmpty
+                          ? 'অ্যাডমিন মোড: ${FirebaseTipsService.instance.adminEmail}'
+                          : 'অ্যাডমিন মোড সক্রিয়',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: p.primaryDark,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _signOutAdmin,
+                    style: TextButton.styleFrom(
+                      minimumSize: Size.zero,
+                      padding:
+                          EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text('লগআউট', style: TextStyle(fontSize: 12)),
+                  ),
+                ],
+              ),
+            ),
+          ],
           TextField(
             controller: _publicSearchCtrl,
             onChanged: (_) => setState(() {}),
@@ -757,6 +945,32 @@ class _TipsScreenState extends State<TipsScreen>
                       BnFormat.dateShort(parsedDate),
                       style: TextStyle(fontSize: 11.5, color: p.textMuted),
                     ),
+                  ),
+                ],
+                if (_isAdmin && tip.id.isNotEmpty) ...[
+                  SizedBox(width: 2),
+                  PopupMenuButton<String>(
+                    padding: EdgeInsets.zero,
+                    iconSize: 20,
+                    icon: Icon(Icons.more_vert, color: p.textSecondary),
+                    tooltip: 'অ্যাডমিন অপশন',
+                    onSelected: (value) {
+                      if (value == 'edit') {
+                        _openAdminTipEditor(existing: tip);
+                      } else if (value == 'delete') {
+                        _deletePublicTip(tip);
+                      }
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
+                        value: 'edit',
+                        child: Text('সম্পাদনা করুন'),
+                      ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text('মুছে ফেলুন'),
+                      ),
+                    ],
                   ),
                 ],
               ],
@@ -1376,6 +1590,343 @@ class _AuthorPublishHelperSheetState extends State<_AuthorPublishHelperSheet> {
                 onPressed: _openEditor,
                 icon: Icon(Icons.open_in_new, size: 19),
                 label: Text('GitHub এডিটর খুলুন'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AdminLoginDialog extends StatefulWidget {
+  const _AdminLoginDialog();
+
+  @override
+  State<_AdminLoginDialog> createState() => _AdminLoginDialogState();
+}
+
+class _AdminLoginDialogState extends State<_AdminLoginDialog> {
+  final TextEditingController _emailCtrl = TextEditingController();
+  final TextEditingController _passwordCtrl = TextEditingController();
+  bool _submitting = false;
+  bool _obscurePassword = true;
+  String? _error;
+
+  @override
+  void dispose() {
+    _emailCtrl.dispose();
+    _passwordCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final email = _emailCtrl.text.trim();
+    final password = _passwordCtrl.text;
+    if (email.isEmpty || password.isEmpty) {
+      setState(() => _error = 'ইমেইল ও পাসওয়ার্ড উভয়ই দিন।');
+      return;
+    }
+
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    try {
+      await FirebaseTipsService.instance.signInAdmin(
+        email: email,
+        password: password,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } on FirebaseTipsException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.message;
+        _submitting = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return AlertDialog(
+      title: Row(
+        children: [
+          Icon(Icons.admin_panel_settings_outlined, color: p.primary),
+          SizedBox(width: 8),
+          const Expanded(child: Text('অ্যাডমিন লগইন')),
+        ],
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'সরাসরি সবার টিপস প্রকাশ, সম্পাদনা ও মুছতে অনুমোদিত Firebase অ্যাডমিন অ্যাকাউন্ট দিয়ে লগইন করুন।',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: p.textSecondary,
+                height: 1.4,
+              ),
+            ),
+            SizedBox(height: 14),
+            TextField(
+              controller: _emailCtrl,
+              enabled: !_submitting,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(
+                labelText: 'অ্যাডমিন ইমেইল',
+                prefixIcon: Icon(Icons.email_outlined),
+              ),
+            ),
+            SizedBox(height: 10),
+            TextField(
+              controller: _passwordCtrl,
+              enabled: !_submitting,
+              obscureText: _obscurePassword,
+              onSubmitted: (_) => _submitting ? null : _submit(),
+              decoration: InputDecoration(
+                labelText: 'পাসওয়ার্ড',
+                prefixIcon: const Icon(Icons.lock_outline),
+                suffixIcon: IconButton(
+                  tooltip: _obscurePassword ? 'পাসওয়ার্ড দেখুন' : 'লুকান',
+                  icon: Icon(
+                    _obscurePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
+                  onPressed: () =>
+                      setState(() => _obscurePassword = !_obscurePassword),
+                ),
+              ),
+            ),
+            if (_error != null) ...[
+              SizedBox(height: 10),
+              Text(
+                _error!,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: p.danger,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _submitting ? null : () => Navigator.of(context).pop(false),
+          child: const Text('বাতিল'),
+        ),
+        ElevatedButton(
+          onPressed: _submitting ? null : _submit,
+          child: _submitting
+              ? SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: p.onPrimary,
+                  ),
+                )
+              : const Text('লগইন করুন'),
+        ),
+      ],
+    );
+  }
+}
+
+class _AdminTipEditorSheet extends StatefulWidget {
+  final PublicTip? existing;
+
+  const _AdminTipEditorSheet({this.existing});
+
+  @override
+  State<_AdminTipEditorSheet> createState() => _AdminTipEditorSheetState();
+}
+
+class _AdminTipEditorSheetState extends State<_AdminTipEditorSheet> {
+  static const String _defaultAuthor = 'সোরিয়াসিস সহায়িকা টিম';
+
+  late final TextEditingController _titleCtrl;
+  late final TextEditingController _contentCtrl;
+  late final TextEditingController _authorCtrl;
+  late String _category;
+  bool _saving = false;
+  String? _error;
+
+  bool get _isEditing => widget.existing != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.existing;
+    _titleCtrl = TextEditingController(text: e?.title ?? '');
+    _contentCtrl = TextEditingController(text: e?.content ?? '');
+    _authorCtrl = TextEditingController(
+      text: (e?.author.isNotEmpty ?? false) ? e!.author : _defaultAuthor,
+    );
+    _category =
+        (e != null && AppConstants.publicTipCategories.contains(e.category))
+            ? e.category
+            : AppConstants.publicTipCategories.first;
+  }
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _contentCtrl.dispose();
+    _authorCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final title = _titleCtrl.text.trim();
+    final content = _contentCtrl.text.trim();
+    final author = _authorCtrl.text.trim();
+    if (title.isEmpty || content.isEmpty) {
+      setState(() => _error = 'টিপসের শিরোনাম ও বিস্তারিত উভয়ই লিখুন।');
+      return;
+    }
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+
+    try {
+      final todayIso = BnFormat.dateIso(DateTime.now());
+      if (_isEditing) {
+        final updated = widget.existing!.copyWith(
+          title: title,
+          content: content,
+          category: _category,
+          author: author.isEmpty ? _defaultAuthor : author,
+          date: widget.existing!.date.isNotEmpty
+              ? widget.existing!.date
+              : todayIso,
+        );
+        await FirebaseTipsService.instance.updateTip(updated);
+      } else {
+        await FirebaseTipsService.instance.publishTip(
+          title: title,
+          content: content,
+          category: _category,
+          author: author.isEmpty ? _defaultAuthor : author,
+          dateIso: todayIso,
+        );
+      }
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } on FirebaseTipsException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.message;
+        _saving = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          4,
+          16,
+          MediaQuery.of(context).viewInsets.bottom + 20,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                _isEditing ? 'পাবলিক টিপস সম্পাদনা' : 'সরাসরি নতুন টিপস প্রকাশ',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: p.textPrimary,
+                ),
+              ),
+              SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: AppConstants.publicTipCategories.map((cat) {
+                  return ChoiceChip(
+                    label: Text(cat),
+                    selected: _category == cat,
+                    onSelected: _saving
+                        ? null
+                        : (_) => setState(() => _category = cat),
+                  );
+                }).toList(),
+              ),
+              SizedBox(height: 12),
+              TextField(
+                controller: _titleCtrl,
+                enabled: !_saving,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                  labelText: 'শিরোনাম *',
+                  hintText: 'যেমন: শীতকালে ত্বকের আর্দ্রতা ধরে রাখুন',
+                ),
+              ),
+              SizedBox(height: 12),
+              TextField(
+                controller: _contentCtrl,
+                enabled: !_saving,
+                minLines: 4,
+                maxLines: 8,
+                decoration: const InputDecoration(
+                  labelText: 'বিস্তারিত টিপস *',
+                  hintText: 'সাধারণ ও নিরাপদ পরিচর্যার পরামর্শ লিখুন...',
+                  alignLabelWithHint: true,
+                ),
+              ),
+              SizedBox(height: 12),
+              TextField(
+                controller: _authorCtrl,
+                enabled: !_saving,
+                decoration: const InputDecoration(
+                  labelText: 'লেখক / উৎস',
+                ),
+              ),
+              if (_error != null) ...[
+                SizedBox(height: 10),
+                Text(
+                  _error!,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: p.danger,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+              SizedBox(height: 14),
+              ElevatedButton.icon(
+                onPressed: _saving ? null : _save,
+                icon: _saving
+                    ? SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: p.onPrimary,
+                        ),
+                      )
+                    : Icon(_isEditing ? Icons.save_outlined : Icons.publish),
+                label: Text(
+                  _isEditing ? 'আপডেট প্রকাশ করুন' : 'সবার টিপসে প্রকাশ করুন',
+                ),
               ),
             ],
           ),

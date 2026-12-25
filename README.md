@@ -35,6 +35,21 @@
    - Package name: `com.wahabbiswas.psoriasiscare`
    - SHA-1 fingerprint: আপনার debug/release keystore-এর SHA-1 দিন (`keytool -list -v -keystore <keystore> -alias <alias>`)।
 
+## ঐচ্ছিক Firebase Auth ও Cloud Firestore (অ্যাডমিন সরাসরি টিপস প্রকাশ)
+
+অ্যাপটি Firebase ছাড়াই **সম্পূর্ণ অফলাইনে** (GitHub `public/tips.json` + Hive ক্যাশসহ) কাজ করে। অ্যাডমিন সরাসরি অ্যাপ থেকে **"সবার টিপস"** প্রকাশ, সম্পাদনা ও মুছতে চাইলে (ফ্রি Spark প্ল্যানেই):
+
+1. Firebase Console-এ একটি প্রজেক্ট তৈরি করে **Authentication → Email/Password** ও **Cloud Firestore** চালু করুন।
+2. রিপোজিটরির [`firestore.rules`](firestore.rules) ফাইলটি **Firestore Database → Rules**-এ পেস্ট করে পাবলিশ করুন (অথবা `firebase deploy --only firestore:rules`):
+   - `/public_tips/{tipId}`: সবাই পড়তে পারবে (`allow read: if true;`), কিন্তু শুধু অনুমোদিত অ্যাডমিন লিখতে/সম্পাদনা/মুছতে পারবে।
+   - `/admins/{uid}`: ব্যবহারকারী শুধু নিজের এন্ট্রি দেখতে পারবে; লেখা সম্পূর্ণ বন্ধ (`allow write: if false;`) — কেবল Console/Admin SDK থেকে পরিচালনা করা যাবে।
+3. **অ্যাডমিন অনুমতি দিন** (যেকোনো একটি পদ্ধতি):
+   - Firestore-এ `/admins/<ADMIN_UID>` ডকুমেন্ট তৈরি করে `{ "active": true }` সেট করুন, অথবা
+   - Admin SDK দিয়ে Auth custom claim `{ "admin": true }` সেট করুন।
+4. **কোনো গোপন কী Git-এ কমিট করবেন না:**
+   - GitHub **Settings → Secrets and variables → Actions**-এ ঐচ্ছিক হিসেবে `FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_PROJECT_ID`, ও (ঐচ্ছিক) `FIREBASE_STORAGE_BUCKET` যোগ করলে `.github/workflows/build_apk.yml` স্বয়ংক্রিয়ভাবে `--dart-define` হিসেবে বিল্ডে যুক্ত করবে।
+   - লোকাল বিল্ডের জন্য `.gitignore`-কৃত `android/app/google-services.json` রাখলেও `android/app/build.gradle` শর্তসাপেক্ষে `google-services` প্লাগইন চালু করবে।
+
 ## APK বিল্ড (GitHub Actions)
 
 `main` ব্রাঞ্চে যেকোনো push হলে `.github/workflows/build_apk.yml` স্বয়ংক্রিয়ভাবে `flutter pub get`, `flutter analyze`, এবং `flutter build apk --release` চালিয়ে `psoriasis-care-release-apk` নামে ডাউনলোডযোগ্য APK আর্টিফ্যাক্ট তৈরি করে। পাশাপাশি প্রতিটি বিল্ডের শেষে কোনো পাসওয়ার্ড বা সিক্রেট প্রকাশ না করেই `app-release.apk`-এর পাবলিক সাইনিং সার্টিফিকেটের **SHA-1** ও **SHA-256** ফিঙ্গারপ্রিন্ট লগে এবং GitHub Actions **Summary** পেজে প্রিন্ট করে।
