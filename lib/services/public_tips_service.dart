@@ -19,19 +19,36 @@ class PublicTipsResult {
   });
 }
 
-/// Read-only public tips fetcher backed by a configurable GitHub raw JSON URL.
+typedef CachedTipsLoader = PublicTipsResult Function();
+typedef CachedTipsSaver = Future<void> Function({
+  required String jsonBody,
+  required DateTime fetchedAt,
+});
+
+/// Read-only public tips fetcher backed by GitHub raw JSON URLs.
 ///
 /// Uses zero tokens, PATs, or private credentials. Can be overridden at build
 /// time via `--dart-define=TIPS_FEED_URL=<https://...>`.
+///
+/// When using the default repository feed, it prefers the `main` branch raw URL
+/// and falls back to the feature branch raw URL if `main` returns HTTP 404
+/// (for example, before the feature PR is merged into `main`).
 class PublicTipsService {
   static final PublicTipsService instance = PublicTipsService._internal();
   PublicTipsService._internal();
 
+  static const String _primaryMainFeedUrl =
+      'https://raw.githubusercontent.com/wahabbiswas/psoriasis-care/main/public/tips.json';
+
   static const String defaultFeedUrl = String.fromEnvironment(
     'TIPS_FEED_URL',
-    defaultValue:
-        'https://raw.githubusercontent.com/wahabbiswas/psoriasis-care/main/public/tips.json',
+    defaultValue: _primaryMainFeedUrl,
   );
+
+  /// Fallback public raw URLs tried only when using the default `main` feed.
+  static const List<String> defaultFallbackFeedUrls = [
+    'https://raw.githubusercontent.com/wahabbiswas/psoriasis-care/feat/tips-card-and-notes/public/tips.json',
+  ];
 
   static const Duration _timeout = Duration(seconds: 10);
 
@@ -85,68 +102,132 @@ class PublicTipsService {
     }
   }
 
-  Future<PublicTipsResult> fetchTips({
+  /// Resolves the ordered list of candidate URLs to try for a fetch request.
+  static List<String> resolveCandidateUrls({
     String? feedUrl,
-    http.Client? client,
-  }) async {
-    final target = (feedUrl ?? defaultFeedUrl).trim();
-    final cached = loadCachedTips();
-
-    final uri = Uri.tryParse(target);
-    if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) {
-      return PublicTipsResult(
-        tips: cached.tips,
-        fetchedAt: cached.fetchedAt,
-        fromCache: true,
-        errorMessage: 'টিপস ফিডের URL সঠিক নয়।',
-      );
+    List<String>? fallbackFeedUrls,
+  }) {
+    final primary = (feedUrl ?? defaultFeedUrl).trim();
+    final List<String> fallbacks;
+    if (fallbackFeedUrls != null) {
+      fallbacks = fallbackFeedUrls;
+    } else if (feedUrl == null && primary == _primaryMainFeedUrl) {
+      fallbacks = defaultFallbackFeedUrls;
+    } else {
+      fallbacks = const [];
     }
 
-    final httpClient = client ?? http.Client();
-    final ownsClient = client == null;
-    try {
-      final response = await httpClient.get(
-        uri,
-        headers: const {'Accept': 'application/json'},
-      ).timeout(_timeout);
-
-      if (response.statusCode != 200) {
-        return PublicTipsResult(
-          tips: cached.tips,
-          fetchedAt: cached.fetchedAt,
-          fromCache: true,
-          errorMessage:
-              'টিপস লোড করা যায়নি (HTTP ${response.statusCode})। পরে আবার চেষ্টা করুন।',
-        );
+    final seen = <String>{};
+    final ordered = <String>[];
+    for (final raw in [primary, ...fallbacks]) {
+      final cleaned = raw.trim();
+      if (cleaned.isNotEmpty && seen.add(cleaned)) {
+        ordered.add(cleaned);
       }
+    }
+    return ordered;
+  }
 
-      final body = utf8.decode(response.bodyBytes);
-      final tips = parseTipsJson(body);
-      final now = DateTime.now();
-      await SettingsService.instance.setCachedPublicTips(
-        jsonBody: body,
-        fetchedAt: now,
-      );
-      return PublicTipsResult(
-        tips: tips,
-        fetchedAt: now,
-        fromCache: false,
-      );
-    } on FormatException {
-      return PublicTipsResult(
-        tips: cached.tips,
-        fetchedAt: cached.fetchedAt,
-        fromCache: true,
-        errorMessage: 'টিপসের তথ্য পড়তে সমস্যা হয়েছে।',
-      );
-    } catch (_) {
+  Future<PublicTipsResult> fetchTips({
+    String? feedUrl,
+    List<String>? fallbackFeedUrls,
+    http.Client? client,
+    CachedTipsLoader? cacheLoader,
+    CachedTipsSaver? cacheSaver,
+  }) async {
+    final cached = (cacheLoader ?? loadCachedTips)();
+    final saveCache = cacheSaver ?? SettingsService.instance.setCachedPublicTips;
+    final candidates = resolveCandidateUrls(
+      feedUrl: feedUrl,
+      fallbackFeedUrls: fallbackFeedUrls,
+    );
+
+    final validUris = <Uri>[];
+    for (final candidate in candidates) {
+      final uri = Uri.tryParse(candidate);
+      if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http')) {
+        validUris.add(uri);
+      }
+    }
+
+    if (validUris.isEmpty) {
       return PublicTipsResult(
         tips: cached.tips,
         fetchedAt: cached.fetchedAt,
         fromCache: true,
         errorMessage: cached.tips.isNotEmpty
+            ? 'টিপস ফিডের URL সঠিক নয় — সংরক্ষিত টিপস দেখানো হচ্ছে।'
+            : 'টিপস ফিডের URL সঠিক নয়।',
+      );
+    }
+
+    final httpClient = client ?? http.Client();
+    final ownsClient = client == null;
+    int? lastStatusCode;
+    bool hadFormatError = false;
+    bool hadNetworkError = false;
+
+    try {
+      for (final uri in validUris) {
+        try {
+          final response = await httpClient.get(
+            uri,
+            headers: const {'Accept': 'application/json'},
+          ).timeout(_timeout);
+
+          if (response.statusCode != 200) {
+            lastStatusCode = response.statusCode;
+            continue;
+          }
+
+          final body = utf8.decode(response.bodyBytes);
+          final tips = parseTipsJson(body);
+          final now = DateTime.now();
+          await saveCache(
+            jsonBody: body,
+            fetchedAt: now,
+          );
+          return PublicTipsResult(
+            tips: tips,
+            fetchedAt: now,
+            fromCache: false,
+          );
+        } on FormatException {
+          hadFormatError = true;
+          continue;
+        } catch (_) {
+          hadNetworkError = true;
+          continue;
+        }
+      }
+
+      final String errorMessage;
+      if (lastStatusCode != null) {
+        final statusText = lastStatusCode == 404
+            ? 'টিপস ফিড পাওয়া যায়নি (HTTP 404)'
+            : 'টিপস লোড করা যায়নি (HTTP $lastStatusCode)';
+        errorMessage = cached.tips.isNotEmpty
+            ? '$statusText — সংরক্ষিত টিপস দেখানো হচ্ছে। পরে আবার চেষ্টা করুন।'
+            : '$statusText। পরে আবার চেষ্টা করুন।';
+      } else if (hadFormatError) {
+        errorMessage = cached.tips.isNotEmpty
+            ? 'টিপসের নতুন তথ্য পড়তে সমস্যা হয়েছে — সংরক্ষিত টিপস দেখানো হচ্ছে।'
+            : 'টিপসের তথ্য পড়তে সমস্যা হয়েছে। পরে আবার চেষ্টা করুন।';
+      } else if (hadNetworkError) {
+        errorMessage = cached.tips.isNotEmpty
             ? 'ইন্টারনেট সংযোগ নেই — অফলাইনে সংরক্ষিত টিপস দেখানো হচ্ছে।'
-            : 'ইন্টারনেট সংযোগ পাওয়া যায়নি। অনলাইনে এসে টেনে রিফ্রেশ করুন।',
+            : 'ইন্টারনেট সংযোগ পাওয়া যায়নি। অনলাইনে এসে টেনে রিফ্রেশ করুন।';
+      } else {
+        errorMessage = cached.tips.isNotEmpty
+            ? 'টিপস আপডেট করা যায়নি — সংরক্ষিত টিপস দেখানো হচ্ছে।'
+            : 'টিপস লোড করা যায়নি। পরে আবার চেষ্টা করুন।';
+      }
+
+      return PublicTipsResult(
+        tips: cached.tips,
+        fetchedAt: cached.fetchedAt,
+        fromCache: true,
+        errorMessage: errorMessage,
       );
     } finally {
       if (ownsClient) {

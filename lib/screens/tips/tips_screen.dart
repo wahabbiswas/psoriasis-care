@@ -485,7 +485,8 @@ class _TipsScreenState extends State<TipsScreen>
               },
             ),
           ),
-          if (updatedText.isNotEmpty || _publicError != null) ...[
+          if (updatedText.isNotEmpty ||
+              (_publicError != null && _publicTips.isNotEmpty)) ...[
             SizedBox(height: 10),
             Container(
               padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -502,7 +503,10 @@ class _TipsScreenState extends State<TipsScreen>
                 children: [
                   Icon(
                     _publicError != null
-                        ? Icons.wifi_off_rounded
+                        ? (_publicError!.contains('HTTP') ||
+                                _publicError!.contains('পড়তে সমস্যা')
+                            ? Icons.cloud_off_outlined
+                            : Icons.wifi_off_rounded)
                         : (_publicFromCache
                             ? Icons.offline_pin_outlined
                             : Icons.cloud_done_outlined),
