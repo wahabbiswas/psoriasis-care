@@ -27,7 +27,7 @@ class DisclaimerBanner extends StatelessWidget {
         );
       },
       child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
         decoration: BoxDecoration(
           color: p.accentLight,
           borderRadius: BorderRadius.circular(12),
@@ -40,12 +40,13 @@ class DisclaimerBanner extends StatelessWidget {
               padding: const EdgeInsets.only(top: 2),
               child: Icon(Icons.info_outline, size: 18, color: p.accent),
             ),
-            SizedBox(width: 8),
+            const SizedBox(width: 8),
             Expanded(
               child: Text(
                 resolvedText,
                 style: TextStyle(
                   fontSize: 12.5,
+                  fontWeight: FontWeight.w400,
                   color: p.accentText,
                   height: 1.5,
                 ),

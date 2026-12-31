@@ -48,10 +48,12 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Verify offline Bengali fonts are present
+      - name: Verify offline Bengali and English fonts are present
         run: |
-          for f in Regular Medium SemiBold Bold; do
-            test -s "assets/fonts/HindSiliguri-${f}.ttf" || { echo "Missing font HindSiliguri-${f}.ttf"; exit 1; }
+          for family in NotoSansBengali Inter HindSiliguri; do
+            for f in Regular Medium SemiBold Bold; do
+              test -s "assets/fonts/${family}-${f}.ttf" || { echo "Missing font ${family}-${f}.ttf"; exit 1; }
+            done
           done
           ls -lh assets/fonts/
 
@@ -186,12 +188,14 @@ jobs:
           fi
 
           RELEASE_KEYSTORE_PATH="$KEYSTORE_TMP" flutter build apk --release ${DART_DEFINES[@]+"${DART_DEFINES[@]}"}
+          RELEASE_KEYSTORE_PATH="$KEYSTORE_TMP" flutter build appbundle --release ${DART_DEFINES[@]+"${DART_DEFINES[@]}"}
 
-      - name: Prepare APK artifact
+      - name: Prepare APK and AAB artifacts
         run: |
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk dist/psoriasis-care-release.apk
-          ls -lh dist/psoriasis-care-release.apk
+          cp build/app/outputs/bundle/release/app-release.aab dist/psoriasis-care-release.aab
+          ls -lh dist/psoriasis-care-release.apk dist/psoriasis-care-release.aab
 
       - name: Print APK signing certificate SHA-1 fingerprint
         run: |
@@ -335,5 +339,13 @@ jobs:
         with:
           name: psoriasis-care-release-apk
           path: dist/psoriasis-care-release.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload release AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: psoriasis-care-release-aab
+          path: dist/psoriasis-care-release.aab
           if-no-files-found: error
           retention-days: 30
