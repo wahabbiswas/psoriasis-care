@@ -67,11 +67,11 @@ jobs:
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
-          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
-          FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.FIREBASE_MESSAGING_SENDER_ID }}
-          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
-          FIREBASE_STORAGE_BUCKET: ${{ secrets.FIREBASE_STORAGE_BUCKET }}
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY || vars.FIREBASE_API_KEY }}
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID || vars.FIREBASE_APP_ID }}
+          FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.FIREBASE_MESSAGING_SENDER_ID || vars.FIREBASE_MESSAGING_SENDER_ID }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID || vars.FIREBASE_PROJECT_ID }}
+          FIREBASE_STORAGE_BUCKET: ${{ secrets.FIREBASE_STORAGE_BUCKET || vars.FIREBASE_STORAGE_BUCKET }}
         run: |
           set -euo pipefail
 
@@ -105,41 +105,48 @@ jobs:
 
           DART_DEFINES=()
           MISSING_FB=""
+          FB_SET_COUNT=0
           for var in FIREBASE_API_KEY FIREBASE_APP_ID FIREBASE_MESSAGING_SENDER_ID FIREBASE_PROJECT_ID; do
-            val="$(printf '%s' "${!var:-}" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+            val="$(printf '%s' "${!var:-}" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
             if [ -n "$val" ]; then
               DART_DEFINES+=("--dart-define=${var}=${val}")
+              FB_SET_COUNT=$((FB_SET_COUNT + 1))
+              echo "  [SET]   ${var}"
             else
               MISSING_FB="${MISSING_FB:+$MISSING_FB, }$var"
+              echo "  [EMPTY] ${var}"
             fi
           done
 
-          BUCKET_VAL="$(printf '%s' "${FIREBASE_STORAGE_BUCKET:-}" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          BUCKET_VAL="$(printf '%s' "${FIREBASE_STORAGE_BUCKET:-}" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
           if [ -n "$BUCKET_VAL" ]; then
             DART_DEFINES+=("--dart-define=FIREBASE_STORAGE_BUCKET=${BUCKET_VAL}")
             BUCKET_STATUS="set"
+            echo "  [SET]   FIREBASE_STORAGE_BUCKET (optional)"
           else
             BUCKET_STATUS="not set (optional)"
+            echo "  [EMPTY] FIREBASE_STORAGE_BUCKET (optional)"
           fi
 
           if [ -z "$MISSING_FB" ]; then
-            echo "Firebase config: ENABLED via --dart-define (4/4 required secrets set; FIREBASE_STORAGE_BUCKET: ${BUCKET_STATUS})."
+            echo "Firebase config: ENABLED via --dart-define (${FB_SET_COUNT}/4 required keys set; FIREBASE_STORAGE_BUCKET: ${BUCKET_STATUS})."
             cat <<EOF >> "$GITHUB_STEP_SUMMARY"
           ### Firebase Admin Tips Config
 
-          - **Status:** ENABLED via \`--dart-define\` (4/4 required secrets set)
+          - **Status:** ENABLED via \`--dart-define\` (${FB_SET_COUNT}/4 required Secrets/Variables set)
           - **\`FIREBASE_STORAGE_BUCKET\`:** ${BUCKET_STATUS}
           EOF
           else
-            echo "::warning::Firebase admin publish is DISABLED in this APK because these GitHub Secrets are missing: ${MISSING_FB}. Offline cache and GitHub public/tips.json fallback remain active."
+            echo "::warning::Firebase admin publish is DISABLED in this APK (${FB_SET_COUNT}/4 required keys set). Missing GitHub Secrets/Variables: ${MISSING_FB}. Offline cache and GitHub public/tips.json fallback remain active."
             cat <<EOF >> "$GITHUB_STEP_SUMMARY"
           ### Firebase Admin Tips Config
 
           - **Status:** DISABLED (offline cache + GitHub \`public/tips.json\` fallback active)
-          - **Missing required secrets:** \`${MISSING_FB}\`
+          - **Required keys present:** ${FB_SET_COUNT}/4
+          - **Missing required keys:** \`${MISSING_FB}\`
           - **\`FIREBASE_STORAGE_BUCKET\`:** ${BUCKET_STATUS}
 
-          Add the missing secrets in **Settings → Secrets and variables → Actions** and re-run this workflow to enable in-app **অ্যাডমিন লগইন**.
+          Add the missing keys under **Settings → Secrets and variables → Actions** (as Repository Secrets or Variables) and re-run this workflow to enable in-app **অ্যাডমিন লগইন**.
           EOF
           fi
 

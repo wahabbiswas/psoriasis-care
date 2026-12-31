@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:psoriasis_care/models/personal_note.dart';
 import 'package:psoriasis_care/models/public_tip.dart';
+import 'package:psoriasis_care/services/firebase_bootstrap.dart';
 import 'package:psoriasis_care/services/public_tips_service.dart';
 
 void main() {
@@ -331,6 +332,46 @@ void main() {
       final editMap = tip.toFirestoreMap(uid: 'admin_2', isNew: false);
       expect(editMap.containsKey('createdAt'), isFalse);
       expect(editMap.containsKey('updatedAt'), isTrue);
+    });
+  });
+
+  group('FirebaseBootstrap diagnostics', () {
+    test('reports all missing required keys when empty or whitespace', () {
+      final missing = FirebaseBootstrap.computeMissingKeys(
+        apiKey: '',
+        appId: '   ',
+        messagingSenderId: '\n',
+        projectId: '',
+      );
+      expect(missing, [
+        FirebaseBootstrap.keyApiKey,
+        FirebaseBootstrap.keyAppId,
+        FirebaseBootstrap.keyMessagingSenderId,
+        FirebaseBootstrap.keyProjectId,
+      ]);
+    });
+
+    test('reports only exact empty keys when partially configured', () {
+      final missing = FirebaseBootstrap.computeMissingKeys(
+        apiKey: 'demo-key',
+        appId: '',
+        messagingSenderId: '123456',
+        projectId: '   ',
+      );
+      expect(missing, [
+        FirebaseBootstrap.keyAppId,
+        FirebaseBootstrap.keyProjectId,
+      ]);
+    });
+
+    test('returns empty list when all four required keys are set', () {
+      final missing = FirebaseBootstrap.computeMissingKeys(
+        apiKey: 'demo-key',
+        appId: '1:123:android:abc',
+        messagingSenderId: '123456',
+        projectId: 'demo-project',
+      );
+      expect(missing, isEmpty);
     });
   });
 }

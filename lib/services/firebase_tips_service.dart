@@ -38,6 +38,12 @@ class FirebaseTipsService {
 
   bool get initFailed => FirebaseBootstrap.initStatus == 'init_failed';
 
+  List<String> get missingConfigKeys => FirebaseBootstrap.missingRequiredKeys;
+
+  bool get hasStorageBucket => FirebaseBootstrap.hasStorageBucket;
+
+  String get initErrorDetail => FirebaseBootstrap.initErrorDetail;
+
   User? get currentUser {
     if (!isAvailable) return null;
     try {
@@ -108,8 +114,14 @@ class FirebaseTipsService {
     required String password,
   }) async {
     if (!isAvailable) {
+      final missing = missingConfigKeys;
+      if (missing.isNotEmpty) {
+        throw FirebaseTipsException(
+          'এই বিল্ডে Firebase কনফিগার করা নেই। ফাঁকা কী: ${missing.join(', ')}।',
+        );
+      }
       throw const FirebaseTipsException(
-        'এই বিল্ডে Firebase কনফিগার করা নেই। README নির্দেশনা অনুযায়ী FIREBASE_* সেট করুন।',
+        'এই বিল্ডে Firebase চালু করা যায়নি। README নির্দেশনা অনুযায়ী FIREBASE_* যাচাই করুন।',
       );
     }
 
@@ -331,8 +343,14 @@ class FirebaseTipsService {
 
   User _requireAdminUser() {
     if (!isAvailable) {
+      final missing = missingConfigKeys;
+      if (missing.isNotEmpty) {
+        throw FirebaseTipsException(
+          'এই বিল্ডে Firebase কনফিগার করা নেই। ফাঁকা কী: ${missing.join(', ')}।',
+        );
+      }
       throw const FirebaseTipsException(
-        'এই বিল্ডে Firebase কনফিগার করা নেই।',
+        'এই বিল্ডে Firebase চালু করা যায়নি।',
       );
     }
     final user = currentUser;

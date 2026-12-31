@@ -47,7 +47,7 @@
    - Firestore-এ `/admins/<ADMIN_UID>` ডকুমেন্ট তৈরি করে `{ "active": true }` সেট করুন, অথবা
    - Admin SDK দিয়ে Auth custom claim `{ "admin": true }` সেট করুন।
 4. **কোনো গোপন কী Git-এ কমিট করবেন না:**
-   - GitHub **Settings → Secrets and variables → Actions**-এ ঐচ্ছিক হিসেবে `FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_PROJECT_ID`, ও (ঐচ্ছিক) `FIREBASE_STORAGE_BUCKET` যোগ করলে `.github/workflows/build_apk.yml` স্বয়ংক্রিয়ভাবে `--dart-define` হিসেবে বিল্ডে যুক্ত করবে।
+   - GitHub **Settings → Secrets and variables → Actions**-এ (Repository **Secrets** অথবা **Variables** হিসেবে) ঐচ্ছিক `FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_PROJECT_ID`, ও (ঐচ্ছিক) `FIREBASE_STORAGE_BUCKET` যোগ করলে `.github/workflows/build_apk.yml` স্বয়ংক্রিয়ভাবে `--dart-define` হিসেবে বিল্ডে যুক্ত করবে। কোনো কী ফাঁকা থাকলে ইন-অ্যাপ **অ্যাডমিন লগইন** ডায়ালগে ঠিক কোন `FIREBASE_*` কীগুলো ফাঁকা তা পরিষ্কারভাবে দেখানো হবে।
    - লোকাল বিল্ডের জন্য `.gitignore`-কৃত `android/app/google-services.json` রাখলেও `android/app/build.gradle` শর্তসাপেক্ষে `google-services` প্লাগইন চালু করবে।
 
 ## APK বিল্ড (GitHub Actions)

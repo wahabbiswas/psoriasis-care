@@ -7,14 +7,26 @@ import 'package:firebase_core/firebase_core.dart';
 class FirebaseBootstrap {
   FirebaseBootstrap._();
 
-  static const String _rawApiKey = String.fromEnvironment('FIREBASE_API_KEY');
-  static const String _rawAppId = String.fromEnvironment('FIREBASE_APP_ID');
+  static const String keyApiKey = 'FIREBASE_API_KEY';
+  static const String keyAppId = 'FIREBASE_APP_ID';
+  static const String keyMessagingSenderId = 'FIREBASE_MESSAGING_SENDER_ID';
+  static const String keyProjectId = 'FIREBASE_PROJECT_ID';
+  static const String keyStorageBucket = 'FIREBASE_STORAGE_BUCKET';
+
+  static const List<String> requiredConfigKeys = [
+    keyApiKey,
+    keyAppId,
+    keyMessagingSenderId,
+    keyProjectId,
+  ];
+
+  static const String _rawApiKey = String.fromEnvironment(keyApiKey);
+  static const String _rawAppId = String.fromEnvironment(keyAppId);
   static const String _rawMessagingSenderId =
-      String.fromEnvironment('FIREBASE_MESSAGING_SENDER_ID');
-  static const String _rawProjectId =
-      String.fromEnvironment('FIREBASE_PROJECT_ID');
+      String.fromEnvironment(keyMessagingSenderId);
+  static const String _rawProjectId = String.fromEnvironment(keyProjectId);
   static const String _rawStorageBucket =
-      String.fromEnvironment('FIREBASE_STORAGE_BUCKET');
+      String.fromEnvironment(keyStorageBucket);
 
   static String get _apiKey => _rawApiKey.trim();
   static String get _appId => _rawAppId.trim();
@@ -24,17 +36,42 @@ class FirebaseBootstrap {
 
   static bool _initialized = false;
   static String _initStatus = 'missing_config';
+  static String _initErrorDetail = '';
 
-  static bool get hasDartDefineConfig =>
-      _apiKey.isNotEmpty &&
-      _appId.isNotEmpty &&
-      _messagingSenderId.isNotEmpty &&
-      _projectId.isNotEmpty;
+  /// Pure helper returning names of empty required `FIREBASE_*` keys.
+  /// Never returns or exposes secret values.
+  static List<String> computeMissingKeys({
+    required String apiKey,
+    required String appId,
+    required String messagingSenderId,
+    required String projectId,
+  }) {
+    final missing = <String>[];
+    if (apiKey.trim().isEmpty) missing.add(keyApiKey);
+    if (appId.trim().isEmpty) missing.add(keyAppId);
+    if (messagingSenderId.trim().isEmpty) missing.add(keyMessagingSenderId);
+    if (projectId.trim().isEmpty) missing.add(keyProjectId);
+    return missing;
+  }
+
+  static List<String> get missingRequiredKeys => computeMissingKeys(
+        apiKey: _apiKey,
+        appId: _appId,
+        messagingSenderId: _messagingSenderId,
+        projectId: _projectId,
+      );
+
+  static bool get hasStorageBucket => _storageBucket.isNotEmpty;
+
+  static bool get hasDartDefineConfig => missingRequiredKeys.isEmpty;
 
   static bool get isInitialized => _initialized;
 
   /// Non-secret initialization state: `ready`, `missing_config`, or `init_failed`.
   static String get initStatus => _initStatus;
+
+  /// Safe non-secret error code/type when `initStatus == 'init_failed'`.
+  static String get initErrorDetail => _initErrorDetail;
 
   static Future<bool> initialize() async {
     if (_initialized) return true;
@@ -42,6 +79,7 @@ class FirebaseBootstrap {
       if (Firebase.apps.isNotEmpty) {
         _initialized = true;
         _initStatus = 'ready';
+        _initErrorDetail = '';
         return true;
       }
 
@@ -57,6 +95,7 @@ class FirebaseBootstrap {
         );
         _initialized = true;
         _initStatus = 'ready';
+        _initErrorDetail = '';
         return true;
       }
 
@@ -64,11 +103,24 @@ class FirebaseBootstrap {
       await Firebase.initializeApp();
       _initialized = true;
       _initStatus = 'ready';
+      _initErrorDetail = '';
       return true;
-    } catch (_) {
+    } on FirebaseException catch (e) {
+      if (e.code == 'duplicate-app' && Firebase.apps.isNotEmpty) {
+        _initialized = true;
+        _initStatus = 'ready';
+        _initErrorDetail = '';
+        return true;
+      }
+      _initialized = false;
+      _initStatus = hasDartDefineConfig ? 'init_failed' : 'missing_config';
+      _initErrorDetail = e.code;
+      return false;
+    } catch (e) {
       // Firebase is optional: keep the offline-first app running cleanly.
       _initialized = false;
       _initStatus = hasDartDefineConfig ? 'init_failed' : 'missing_config';
+      _initErrorDetail = e.runtimeType.toString();
       return false;
     }
   }

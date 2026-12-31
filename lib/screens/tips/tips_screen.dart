@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../models/personal_note.dart';
 import '../../models/public_tip.dart';
 import '../../services/database_helper.dart';
+import '../../services/firebase_bootstrap.dart';
 import '../../services/firebase_tips_service.dart';
 import '../../services/public_tips_service.dart';
 import '../../theme/app_theme.dart';
@@ -238,32 +239,153 @@ class _TipsScreenState extends State<TipsScreen>
   Future<void> _openAdminLogin() async {
     if (!FirebaseTipsService.instance.isAvailable) {
       final initFailed = FirebaseTipsService.instance.initFailed;
+      final missingKeys = FirebaseTipsService.instance.missingConfigKeys;
+      final hasBucket = FirebaseTipsService.instance.hasStorageBucket;
+      final errorDetail = FirebaseTipsService.instance.initErrorDetail;
+
       await showDialog<void>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(
-            initFailed
-                ? 'Firebase চালু করা যায়নি'
-                : 'Firebase কনফিগার করা নেই',
-          ),
-          content: Text(
-            initFailed
-                ? 'এই বিল্ডে FIREBASE_* তথ্য পাওয়া গেছে, কিন্তু Firebase চালু হতে পারেনি। '
-                    'GitHub Secrets-এর FIREBASE_API_KEY, FIREBASE_APP_ID, '
-                    'FIREBASE_MESSAGING_SENDER_ID ও FIREBASE_PROJECT_ID মানগুলো '
-                    'আবার যাচাই করে নতুন APK বিল্ড করুন।\n\n'
-                    'বর্তমানে অ্যাপটি অফলাইন ক্যাশ ও GitHub টিপস ফিডে চলছে।'
-                : 'সরাসরি টিপস প্রকাশের জন্য এই বিল্ডে Firebase Auth ও Cloud Firestore কনফিগার করতে হবে। '
-                    'বর্তমানে অ্যাপটি অফলাইন ক্যাশ ও GitHub টিপস ফিডে চলছে।\n\n'
-                    'সেটআপের জন্য README.md-এর Firebase নির্দেশনা দেখুন।',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('ঠিক আছে'),
+        builder: (ctx) {
+          final p = ctx.palette;
+          return AlertDialog(
+            title: Text(
+              initFailed
+                  ? 'Firebase চালু করা যায়নি'
+                  : 'Firebase কনফিগার করা নেই',
             ),
-          ],
-        ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    initFailed
+                        ? 'এই বিল্ডে প্রয়োজনীয় FIREBASE_* কী পাওয়া গেছে, কিন্তু Firebase চালু হতে পারেনি। '
+                            'GitHub Secrets/Variables-এর মানগুলো যাচাই করে নতুন Release APK বিল্ড করুন।'
+                        : 'সরাসরি টিপস প্রকাশের জন্য এই বিল্ডে নিচের প্রয়োজনীয় FIREBASE_* কীগুলো পাওয়া যায়নি। '
+                            'GitHub Settings → Secrets and variables → Actions-এ যুক্ত করে নতুন Release APK বিল্ড করুন।',
+                    style: TextStyle(fontSize: 13.5, height: 1.45),
+                  ),
+                  SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: p.primarySoft,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: p.border),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (initFailed && errorDetail.isNotEmpty) ...[
+                          Text(
+                            'ত্রুটি কোড: $errorDetail',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: p.danger,
+                            ),
+                          ),
+                          SizedBox(height: 8),
+                        ],
+                        if (!initFailed && missingKeys.isNotEmpty) ...[
+                          Text(
+                            'ফাঁকা থাকা আবশ্যক কী (${BnFormat.digits(missingKeys.length)}/৪):',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: p.textPrimary,
+                            ),
+                          ),
+                          SizedBox(height: 6),
+                          ...missingKeys.map(
+                            (key) => Padding(
+                              padding: EdgeInsets.only(bottom: 3),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.cancel_outlined,
+                                    size: 15,
+                                    color: p.danger,
+                                  ),
+                                  SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      key,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontFamily: 'monospace',
+                                        fontWeight: FontWeight.w600,
+                                        color: p.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          SizedBox(height: 6),
+                        ],
+                        Row(
+                          children: [
+                            Icon(
+                              hasBucket
+                                  ? Icons.check_circle_outline
+                                  : Icons.info_outline,
+                              size: 15,
+                              color: hasBucket ? p.severityLow : p.textMuted,
+                            ),
+                            SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                '${FirebaseBootstrap.keyStorageBucket}: '
+                                '${hasBucket ? 'সেট করা আছে' : 'ফাঁকা (ঐচ্ছিক)'}',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: p.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(height: 10),
+                  Text(
+                    'বর্তমানে অ্যাপটি অফলাইন ক্যাশ, GitHub public/tips.json ও দৈনিক স্বয়ংক্রিয় টিপস ফিডে স্বাভাবিকভাবে চলছে।',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: p.textSecondary,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              if (!initFailed && missingKeys.isNotEmpty)
+                TextButton.icon(
+                  onPressed: () async {
+                    await Clipboard.setData(
+                      ClipboardData(text: missingKeys.join('\n')),
+                    );
+                    if (ctx.mounted) {
+                      Navigator.of(ctx).pop();
+                    }
+                    _showSnack('ফাঁকা FIREBASE_* কী-এর নামগুলো কপি করা হয়েছে।');
+                  },
+                  icon: const Icon(Icons.copy_outlined, size: 17),
+                  label: const Text('কী-এর নাম কপি করুন'),
+                ),
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('ঠিক আছে'),
+              ),
+            ],
+          );
+        },
       );
       return;
     }
