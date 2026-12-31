@@ -57,6 +57,53 @@ void main() {
       );
     });
 
+    test('distinguishes auto and manual/author tip sources cleanly', () {
+      final autoTip = PublicTip.fromJson({
+        'id': 'a1',
+        'title': 'দৈনিক টিপস',
+        'content': 'পর্যাপ্ত পানি পান করুন।',
+        'source': 'auto',
+      });
+      expect(autoTip.isAuto, isTrue);
+      expect(autoTip.isManual, isFalse);
+      expect(autoTip.sourceLabel, 'স্বয়ংক্রিয়');
+
+      final manualTip = PublicTip.fromJson({
+        'id': 'm1',
+        'title': 'লেখকের টিপস',
+        'content': 'ময়েশ্চারাইজার লাগান।',
+        'source': 'manual',
+      });
+      expect(manualTip.isAuto, isFalse);
+      expect(manualTip.isManual, isTrue);
+      expect(manualTip.sourceLabel, 'লেখকের টিপস');
+
+      final authorTip = PublicTip.fromJson({
+        'id': 'm2',
+        'title': 'অথর টিপস',
+        'content': 'সুতির কাপড় পরুন।',
+        'source': 'author',
+      });
+      expect(authorTip.isManual, isTrue);
+      expect(authorTip.sourceLabel, 'লেখকের টিপস');
+
+      final legacyTip = PublicTip.fromJson({
+        'id': 'l1',
+        'title': 'পুরানো টিপস',
+        'content': 'নখ দিয়ে আঁশ তুলবেন না।',
+      });
+      expect(legacyTip.isAuto, isFalse);
+      expect(legacyTip.sourceLabel, 'লেখকের টিপস');
+
+      final formatted = manualTip.toFormattedJson();
+      final reparsed = PublicTip.fromJson(
+        Map<String, dynamic>.from(jsonDecode(formatted) as Map),
+      );
+      expect(reparsed.id, 'm1');
+      expect(reparsed.source, 'manual');
+      expect(reparsed.title, 'লেখকের টিপস');
+    });
+
     test('resolves main feed first with feature-branch fallback', () {
       final urls = PublicTipsService.resolveCandidateUrls();
       expect(urls.first, contains('/main/public/tips.json'));

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/personal_note.dart';
 import '../../models/public_tip.dart';
@@ -173,6 +175,214 @@ class _TipsScreenState extends State<TipsScreen>
         content: Text(message, style: TextStyle(color: p.snackBarFg)),
       ),
     );
+  }
+
+  Future<void> _openGitHubTipsEditor() async {
+    final uri = Uri.parse(AppConstants.tipsGitHubEditUrl);
+    try {
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched) {
+        await Clipboard.setData(
+          const ClipboardData(text: AppConstants.tipsGitHubEditUrl),
+        );
+        _showSnack('ব্রাউজার খোলা যায়নি—GitHub এডিট লিংক কপি করা হয়েছে।');
+      }
+    } catch (_) {
+      await Clipboard.setData(
+        const ClipboardData(text: AppConstants.tipsGitHubEditUrl),
+      );
+      _showSnack('ব্রাউজার খোলা যায়নি—GitHub এডিট লিংক কপি করা হয়েছে।');
+    }
+  }
+
+  Future<void> _openAuthorPublishHelper() async {
+    final now = DateTime.now();
+    final todayIso = BnFormat.dateIso(now);
+    final suffix = (now.millisecondsSinceEpoch % 10000)
+        .toString()
+        .padLeft(4, '0');
+    final generatedId = 'manual-${todayIso.replaceAll('-', '')}-$suffix';
+
+    final titleCtrl = TextEditingController();
+    final contentCtrl = TextEditingController();
+    final authorCtrl =
+        TextEditingController(text: 'সোরিয়াসিস সহায়িকা টিম');
+    var selectedCategory = AppConstants.publicTipCategories.first;
+
+    PublicTip buildPreviewTip() {
+      return PublicTip(
+        id: generatedId,
+        category: selectedCategory,
+        title: titleCtrl.text.trim(),
+        content: contentCtrl.text.trim(),
+        author: authorCtrl.text.trim().isEmpty
+            ? 'সোরিয়াসিস সহায়িকা টিম'
+            : authorCtrl.text.trim(),
+        source: 'manual',
+        date: todayIso,
+      );
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) {
+        final p = ctx.palette;
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final previewJson = buildPreviewTip().toFormattedJson();
+            return SafeArea(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  4,
+                  16,
+                  MediaQuery.of(ctx).viewInsets.bottom + 20,
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'লেখকের টিপস তৈরি ও প্রকাশ',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: p.textPrimary,
+                        ),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'কোনো টোকেন বা পাসওয়ার্ড অ্যাপে সংরক্ষিত থাকে না। টিপস লিখে JSON কপি করুন, তারপর GitHub ওয়েব এডিটরে public/tips.json-এ যোগ করে কমিট করুন।',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: p.textSecondary,
+                          height: 1.4,
+                        ),
+                      ),
+                      SizedBox(height: 12),
+                      TextField(
+                        controller: titleCtrl,
+                        textInputAction: TextInputAction.next,
+                        onChanged: (_) => setSheetState(() {}),
+                        decoration: InputDecoration(
+                          labelText: 'টিপসের শিরোনাম *',
+                          hintText: 'যেমন: বর্ষায় ত্বকের ভাঁজ শুষ্ক রাখুন',
+                        ),
+                      ),
+                      SizedBox(height: 10),
+                      DropdownButtonFormField<String>(
+                        value: selectedCategory,
+                        decoration: InputDecoration(
+                          labelText: 'ক্যাটাগরি',
+                          prefixIcon:
+                              Icon(Icons.label_outline, color: p.primary),
+                        ),
+                        items: AppConstants.publicTipCategories
+                            .map((cat) => DropdownMenuItem(
+                                  value: cat,
+                                  child: Text(cat),
+                                ))
+                            .toList(),
+                        onChanged: (val) {
+                          if (val != null) {
+                            setSheetState(() => selectedCategory = val);
+                          }
+                        },
+                      ),
+                      SizedBox(height: 10),
+                      TextField(
+                        controller: contentCtrl,
+                        minLines: 3,
+                        maxLines: 6,
+                        onChanged: (_) => setSheetState(() {}),
+                        decoration: InputDecoration(
+                          labelText: 'টিপসের বিস্তারিত *',
+                          hintText: 'সাধারণ সচেতনতামূলক পরামর্শ লিখুন...',
+                          alignLabelWithHint: true,
+                        ),
+                      ),
+                      SizedBox(height: 10),
+                      TextField(
+                        controller: authorCtrl,
+                        onChanged: (_) => setSheetState(() {}),
+                        decoration: InputDecoration(
+                          labelText: 'লেখকের নাম',
+                          prefixIcon:
+                              Icon(Icons.person_outline, color: p.primary),
+                        ),
+                      ),
+                      SizedBox(height: 12),
+                      Container(
+                        padding: EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: p.primarySoft,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: p.border),
+                        ),
+                        child: SelectableText(
+                          previewJson,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: p.textPrimary,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                      SizedBox(height: 12),
+                      ElevatedButton.icon(
+                        onPressed: () async {
+                          if (titleCtrl.text.trim().isEmpty ||
+                              contentCtrl.text.trim().isEmpty) {
+                            ScaffoldMessenger.of(ctx).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'কপি করার আগে শিরোনাম ও বিস্তারিত লিখুন।',
+                                ),
+                              ),
+                            );
+                            return;
+                          }
+                          await Clipboard.setData(
+                            ClipboardData(text: previewJson),
+                          );
+                          if (ctx.mounted) {
+                            ScaffoldMessenger.of(ctx).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'ফরম্যাট করা JSON কপি হয়েছে। GitHub এডিটরে public/tips.json-এর tips তালিকায় পেস্ট করুন।',
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                        icon: Icon(Icons.copy_outlined, size: 19),
+                        label: Text('JSON কপি করুন'),
+                      ),
+                      SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: _openGitHubTipsEditor,
+                        icon: Icon(Icons.open_in_new, size: 19),
+                        label: Text('GitHub এডিটর খুলুন'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    titleCtrl.dispose();
+    contentCtrl.dispose();
+    authorCtrl.dispose();
   }
 
   Future<void> _openNoteEditor({PersonalNote? existing}) async {
@@ -384,6 +594,51 @@ class _TipsScreenState extends State<TipsScreen>
     return Scaffold(
       appBar: AppBar(
         title: Text('টিপস ও নোট'),
+        actions: [
+          if (_tabController.index == 0)
+            PopupMenuButton<String>(
+              tooltip: 'টিপস প্রকাশ ও রিফ্রেশ',
+              icon: Icon(Icons.more_vert, color: p.textPrimary),
+              onSelected: (value) {
+                if (value == 'publish') {
+                  _openAuthorPublishHelper();
+                } else if (value == 'github') {
+                  _openGitHubTipsEditor();
+                } else if (value == 'refresh') {
+                  _refreshPublicTips();
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 'publish',
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    leading: Icon(Icons.edit_note_outlined),
+                    title: Text('লেখকের টিপস তৈরি ও প্রকাশ'),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'github',
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    leading: Icon(Icons.open_in_new),
+                    title: Text('GitHub এডিটর খুলুন'),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'refresh',
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    leading: Icon(Icons.refresh),
+                    title: Text('টিপস রিফ্রেশ করুন'),
+                  ),
+                ),
+              ],
+            ),
+        ],
         bottom: TabBar(
           controller: _tabController,
           indicatorColor: p.primary,
@@ -592,28 +847,78 @@ class _TipsScreenState extends State<TipsScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: badgeBg,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    tip.category,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: badgeColor,
-                    ),
+                Expanded(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Container(
+                        padding:
+                            EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: badgeBg,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          tip.category,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: badgeColor,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding:
+                            EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: tip.isAuto ? p.primarySoft : p.accentLight,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: tip.isAuto
+                                ? p.primary.withValues(alpha: 0.25)
+                                : p.accent.withValues(alpha: 0.3),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              tip.isAuto
+                                  ? Icons.auto_awesome_outlined
+                                  : Icons.verified_outlined,
+                              size: 11,
+                              color: tip.isAuto ? p.primaryDark : p.accentText,
+                            ),
+                            SizedBox(width: 3),
+                            Text(
+                              tip.sourceLabel,
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color:
+                                    tip.isAuto ? p.primaryDark : p.accentText,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                Spacer(),
-                if (parsedDate != null)
-                  Text(
-                    BnFormat.dateShort(parsedDate),
-                    style: TextStyle(fontSize: 11.5, color: p.textMuted),
+                if (parsedDate != null) ...[
+                  SizedBox(width: 8),
+                  Padding(
+                    padding: EdgeInsets.only(top: 3),
+                    child: Text(
+                      BnFormat.dateShort(parsedDate),
+                      style: TextStyle(fontSize: 11.5, color: p.textMuted),
+                    ),
                   ),
+                ],
               ],
             ),
             SizedBox(height: 8),

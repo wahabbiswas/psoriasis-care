@@ -1,0 +1,48 @@
+name: Daily Psoriasis Tips
+
+on:
+  schedule:
+    # Runs once daily at 02:00 UTC (08:00 AM Bangladesh Time, Asia/Dhaka).
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish-daily-tip:
+    name: Rotate Daily Tip into public/tips.json
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Rotate next unused tip
+        run: python3 scripts/rotate_daily_tip.py --tips public/tips.json --pool public/tips_pool.json
+
+      - name: Validate JSON files
+        run: |
+          python3 -m json.tool public/tips.json > /dev/null
+          python3 -m json.tool public/tips_pool.json > /dev/null
+
+      - name: Commit and push updated tips.json
+        run: |
+          if git diff --quiet public/tips.json; then
+            echo "public/tips.json is already up to date for today."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/tips.json
+          TODAY_BD="$(TZ='Asia/Dhaka' date +%Y-%m-%d)"
+          git commit -m "chore(tips): publish daily tip for ${TODAY_BD}"
+          git push
