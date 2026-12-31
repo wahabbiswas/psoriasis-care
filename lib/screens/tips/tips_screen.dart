@@ -1839,12 +1839,61 @@ class _AdminLoginDialogState extends State<_AdminLoginDialog> {
             ),
             if (_error != null) ...[
               SizedBox(height: 10),
-              Text(
-                _error!,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: p.danger,
-                  fontWeight: FontWeight.w600,
+              Container(
+                padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
+                decoration: BoxDecoration(
+                  color: p.severityHighBg,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: p.danger.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.error_outline, size: 17, color: p.danger),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: SelectableText(
+                        _error!,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: p.danger,
+                          fontWeight: FontWeight.w600,
+                          height: 1.38,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'এরর কপি করুন',
+                      visualDensity: VisualDensity.compact,
+                      constraints:
+                          const BoxConstraints(minWidth: 32, minHeight: 32),
+                      padding: EdgeInsets.zero,
+                      icon: Icon(
+                        Icons.copy_outlined,
+                        size: 16,
+                        color: p.danger,
+                      ),
+                      onPressed: () async {
+                        final msg = _error;
+                        if (msg == null || msg.isEmpty) return;
+                        await Clipboard.setData(ClipboardData(text: msg));
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            SnackBar(
+                              backgroundColor: p.snackBarBg,
+                              content: Text(
+                                'এরর বার্তা কপি হয়েছে।',
+                                style: TextStyle(color: p.snackBarFg),
+                              ),
+                            ),
+                          );
+                      },
+                    ),
+                  ],
                 ),
               ),
             ],

@@ -33,6 +33,7 @@ class FirebaseTipsService {
 
   final ValueNotifier<bool> isAdminNotifier = ValueNotifier<bool>(false);
   StreamSubscription<User?>? _authSub;
+  String _lastAdminCheckError = '';
 
   bool get isAvailable => FirebaseBootstrap.isInitialized;
 
@@ -76,6 +77,7 @@ class FirebaseTipsService {
   }
 
   Future<bool> refreshAdminStatus({User? user, bool forceRefresh = false}) async {
+    _lastAdminCheckError = '';
     if (!isAvailable) {
       isAdminNotifier.value = false;
       return false;
@@ -100,9 +102,26 @@ class FirebaseTipsService {
           .timeout(_timeout);
       final data = adminDoc.data();
       final allowed = adminDoc.exists && (data?['active'] == true);
+      if (!allowed) {
+        _lastAdminCheckError = adminDoc.exists
+            ? 'admins/${activeUser.uid} ডকুমেন্টে active: true নেই।'
+            : 'admins/${activeUser.uid} ডকুমেন্টটি পাওয়া যায়নি এবং admin custom claim নেই।';
+      }
       isAdminNotifier.value = allowed;
       return allowed;
-    } catch (_) {
+    } on FirebaseException catch (e) {
+      final msg = (e.message ?? '').trim();
+      _lastAdminCheckError = msg.isNotEmpty
+          ? 'Firestore যাচাই ত্রুটি (${e.code}): $msg'
+          : 'Firestore যাচাই ত্রুটি (${e.code})।';
+      debugPrint(
+        '[FirebaseAdminAuth] refreshAdminStatus FirebaseException code=${e.code} message=$msg',
+      );
+      isAdminNotifier.value = false;
+      return false;
+    } catch (e) {
+      _lastAdminCheckError = 'অ্যাডমিন যাচাই ত্রুটি (${e.runtimeType}): $e';
+      debugPrint('[FirebaseAdminAuth] refreshAdminStatus error: $e');
       // Fail closed for admin write UI if offline or denied.
       isAdminNotifier.value = false;
       return false;
@@ -120,8 +139,11 @@ class FirebaseTipsService {
           'এই বিল্ডে Firebase কনফিগার করা নেই। ফাঁকা কী: ${missing.join(', ')}।',
         );
       }
-      throw const FirebaseTipsException(
-        'এই বিল্ডে Firebase চালু করা যায়নি। README নির্দেশনা অনুযায়ী FIREBASE_* যাচাই করুন।',
+      final detail = initErrorDetail.trim();
+      throw FirebaseTipsException(
+        detail.isNotEmpty
+            ? 'এই বিল্ডে Firebase চালু করা যায়নি।\n$detail'
+            : 'এই বিল্ডে Firebase চালু করা যায়নি। README নির্দেশনা অনুযায়ী FIREBASE_* যাচাই করুন।',
       );
     }
 
@@ -139,18 +161,39 @@ class FirebaseTipsService {
       if (!adminAllowed) {
         await FirebaseAuth.instance.signOut();
         isAdminNotifier.value = false;
-        throw const FirebaseTipsException(
-          'এই অ্যাকাউন্টে অ্যাডমিন প্রকাশের অনুমতি নেই (Firestore rules / admins অনুমতি যাচাই করুন)।',
+        final detail = _lastAdminCheckError.trim();
+        throw FirebaseTipsException(
+          detail.isNotEmpty
+              ? 'এই অ্যাকাউন্টে অ্যাডমিন প্রকাশের অনুমতি নেই।\n$detail'
+              : 'এই অ্যাকাউন্টে অ্যাডমিন প্রকাশের অনুমতি নেই (Firestore rules / admins অনুমতি যাচাই করুন)।',
         );
       }
       return true;
     } on FirebaseTipsException {
       rethrow;
     } on FirebaseAuthException catch (e) {
-      throw FirebaseTipsException(_authErrorBn(e.code));
-    } catch (_) {
+      final msg = (e.message ?? '').trim();
+      debugPrint(
+        '[FirebaseAdminAuth] signInWithEmailAndPassword code=${e.code} message=$msg',
+      );
+      throw FirebaseTipsException(formatAuthError(e.code, message: msg));
+    } on FirebaseException catch (e) {
+      final msg = (e.message ?? '').trim();
+      debugPrint(
+        '[FirebaseAdminAuth] signInWithEmailAndPassword FirebaseException plugin=${e.plugin} code=${e.code} message=$msg',
+      );
+      throw FirebaseTipsException(formatAuthError(e.code, message: msg));
+    } on TimeoutException {
+      debugPrint('[FirebaseAdminAuth] signInWithEmailAndPassword timed out');
       throw const FirebaseTipsException(
-        'অ্যাডমিন লগইন করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।',
+        'অ্যাডমিন লগইন রিকোয়েস্টের সময় শেষ হয়েছে (timeout)। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।',
+      );
+    } catch (e) {
+      debugPrint(
+        '[FirebaseAdminAuth] signInWithEmailAndPassword unexpected ${e.runtimeType}: $e',
+      );
+      throw FirebaseTipsException(
+        'অ্যাডমিন লগইন করা যায়নি।\n${e.runtimeType}: $e',
       );
     }
   }
@@ -362,24 +405,31 @@ class FirebaseTipsService {
     return user;
   }
 
-  String _authErrorBn(String code) {
-    switch (code) {
+  /// Formats a Firebase Auth error into Bengali while preserving the exact
+  /// `code` and non-empty `message` for troubleshooting (for example `unknown`).
+  static String formatAuthError(String code, {String? message}) {
+    final safeCode = code.trim().isEmpty ? 'unknown' : code.trim();
+    final safeMsg = (message ?? '').trim();
+    final detail =
+        safeMsg.isNotEmpty ? 'code: $safeCode\nmessage: $safeMsg' : 'code: $safeCode';
+
+    switch (safeCode) {
       case 'invalid-email':
-        return 'ইমেইল ঠিকানাটি সঠিক নয়।';
+        return 'ইমেইল ঠিকানাটি সঠিক নয়।\n$detail';
       case 'user-disabled':
-        return 'এই অ্যাডমিন অ্যাকাউন্টটি নিষ্ক্রিয় করা হয়েছে।';
+        return 'এই অ্যাডমিন অ্যাকাউন্টটি নিষ্ক্রিয় করা হয়েছে।\n$detail';
       case 'user-not-found':
       case 'wrong-password':
       case 'invalid-credential':
-        return 'ইমেইল বা পাসওয়ার্ড সঠিক নয়।';
+        return 'ইমেইল বা পাসওয়ার্ড সঠিক নয়।\n$detail';
       case 'too-many-requests':
-        return 'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।';
+        return 'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।\n$detail';
       case 'network-request-failed':
-        return 'ইন্টারনেট সংযোগ নেই। অনলাইনে এসে আবার চেষ্টা করুন।';
+        return 'ইন্টারনেট সংযোগ নেই। অনলাইনে এসে আবার চেষ্টা করুন।\n$detail';
       case 'operation-not-allowed':
-        return 'Firebase Console-এ Email/Password লগইন চালু করা নেই।';
+        return 'Firebase Console-এ Email/Password লগইন চালু করা নেই।\n$detail';
       default:
-        return 'অ্যাডমিন লগইন ব্যর্থ হয়েছে ($code)।';
+        return 'অ্যাডমিন লগইন ব্যর্থ হয়েছে।\n$detail';
     }
   }
 

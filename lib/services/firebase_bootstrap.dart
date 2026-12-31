@@ -114,7 +114,8 @@ class FirebaseBootstrap {
       }
       _initialized = false;
       _initStatus = hasDartDefineConfig ? 'init_failed' : 'missing_config';
-      _initErrorDetail = e.code;
+      final msg = (e.message ?? '').trim();
+      _initErrorDetail = msg.isNotEmpty ? '${e.code}: $msg' : e.code;
       return false;
     } catch (e) {
       // Firebase is optional: keep the offline-first app running cleanly.

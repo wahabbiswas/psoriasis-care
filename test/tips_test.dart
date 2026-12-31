@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 import 'package:psoriasis_care/models/personal_note.dart';
 import 'package:psoriasis_care/models/public_tip.dart';
 import 'package:psoriasis_care/services/firebase_bootstrap.dart';
+import 'package:psoriasis_care/services/firebase_tips_service.dart';
 import 'package:psoriasis_care/services/public_tips_service.dart';
 
 void main() {
@@ -372,6 +373,33 @@ void main() {
         projectId: 'demo-project',
       );
       expect(missing, isEmpty);
+    });
+  });
+
+  group('FirebaseTipsService.formatAuthError', () {
+    test('preserves exact code and message for unknown errors', () {
+      final text = FirebaseTipsService.formatAuthError(
+        'unknown',
+        message: 'An internal error has occurred. [ API_KEY_INVALID ]',
+      );
+      expect(text, contains('code: unknown'));
+      expect(text, contains('message: An internal error has occurred. [ API_KEY_INVALID ]'));
+    });
+
+    test('includes Bengali guidance alongside code and message for known codes', () {
+      final text = FirebaseTipsService.formatAuthError(
+        'invalid-credential',
+        message: 'The supplied auth credential is incorrect.',
+      );
+      expect(text, contains('ইমেইল বা পাসওয়ার্ড সঠিক নয়।'));
+      expect(text, contains('code: invalid-credential'));
+      expect(text, contains('The supplied auth credential is incorrect.'));
+    });
+
+    test('falls back safely when code is empty and message is null', () {
+      final text = FirebaseTipsService.formatAuthError('  ');
+      expect(text, contains('code: unknown'));
+      expect(text, isNot(contains('message:')));
     });
   });
 }

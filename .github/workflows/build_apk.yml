@@ -67,6 +67,7 @@ jobs:
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
           FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY || vars.FIREBASE_API_KEY }}
           FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID || vars.FIREBASE_APP_ID }}
           FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.FIREBASE_MESSAGING_SENDER_ID || vars.FIREBASE_MESSAGING_SENDER_ID }}
@@ -95,12 +96,44 @@ jobs:
           fi
 
           KEYSTORE_TMP="$(mktemp "${RUNNER_TEMP:-/tmp}/release-keystore-XXXXXX.jks")"
-          trap 'rm -f "$KEYSTORE_TMP"' EXIT INT TERM
+          GS_JSON_PATH="android/app/google-services.json"
+          CLEAN_GS_JSON=0
+          cleanup() {
+            rm -f "$KEYSTORE_TMP"
+            if [ "$CLEAN_GS_JSON" -eq 1 ]; then
+              rm -f "$GS_JSON_PATH"
+            fi
+          }
+          trap cleanup EXIT INT TERM
           chmod 600 "$KEYSTORE_TMP"
 
           if ! printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_TMP" 2>/dev/null || [ ! -s "$KEYSTORE_TMP" ]; then
             echo "::error::Failed to decode RELEASE_KEYSTORE_BASE64 into a valid keystore file. Re-encode your keystore with 'base64 -w 0 <keystore>' and update the secret."
             exit 1
+          fi
+
+          GS_STATUS="not set (optional)"
+          if [ -n "${GOOGLE_SERVICES_JSON_BASE64:-}" ]; then
+            CLEAN_GS_JSON=1
+            if ! printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -d '[:space:]' | base64 --decode > "$GS_JSON_PATH" 2>/dev/null || [ ! -s "$GS_JSON_PATH" ]; then
+              echo "::error::Failed to decode GOOGLE_SERVICES_JSON_BASE64 into android/app/google-services.json."
+              exit 1
+            fi
+            if ! python3 -c '
+          import json, sys
+          data = json.load(open(sys.argv[1], encoding="utf-8"))
+          pkgs = [c.get("client_info", {}).get("android_client_info", {}).get("package_name") for c in data.get("client", [])]
+          if "com.wahabbiswas.psoriasiscare" not in pkgs:
+              print("Package com.wahabbiswas.psoriasiscare not found in google-services.json clients:", pkgs, file=sys.stderr)
+              sys.exit(1)
+          ' "$GS_JSON_PATH"; then
+              echo "::error::GOOGLE_SERVICES_JSON_BASE64 is invalid JSON or missing package_name com.wahabbiswas.psoriasiscare."
+              exit 1
+            fi
+            GS_STATUS="set (verified package_name com.wahabbiswas.psoriasiscare)"
+            echo "  [SET]   GOOGLE_SERVICES_JSON_BASE64 (android/app/google-services.json)"
+          else
+            echo "  [EMPTY] GOOGLE_SERVICES_JSON_BASE64 (optional)"
           fi
 
           DART_DEFINES=()
@@ -128,12 +161,13 @@ jobs:
             echo "  [EMPTY] FIREBASE_STORAGE_BUCKET (optional)"
           fi
 
-          if [ -z "$MISSING_FB" ]; then
-            echo "Firebase config: ENABLED via --dart-define (${FB_SET_COUNT}/4 required keys set; FIREBASE_STORAGE_BUCKET: ${BUCKET_STATUS})."
+          if [ -z "$MISSING_FB" ] || [ "$CLEAN_GS_JSON" -eq 1 ]; then
+            echo "Firebase config: ENABLED (${FB_SET_COUNT}/4 --dart-define keys set; google-services.json: ${GS_STATUS}; FIREBASE_STORAGE_BUCKET: ${BUCKET_STATUS})."
             cat <<EOF >> "$GITHUB_STEP_SUMMARY"
           ### Firebase Admin Tips Config
 
-          - **Status:** ENABLED via \`--dart-define\` (${FB_SET_COUNT}/4 required Secrets/Variables set)
+          - **Status:** ENABLED (${FB_SET_COUNT}/4 \`--dart-define\` keys set)
+          - **\`GOOGLE_SERVICES_JSON_BASE64\`:** ${GS_STATUS}
           - **\`FIREBASE_STORAGE_BUCKET\`:** ${BUCKET_STATUS}
           EOF
           else
@@ -144,6 +178,7 @@ jobs:
           - **Status:** DISABLED (offline cache + GitHub \`public/tips.json\` fallback active)
           - **Required keys present:** ${FB_SET_COUNT}/4
           - **Missing required keys:** \`${MISSING_FB}\`
+          - **\`GOOGLE_SERVICES_JSON_BASE64\`:** ${GS_STATUS}
           - **\`FIREBASE_STORAGE_BUCKET\`:** ${BUCKET_STATUS}
 
           Add the missing keys under **Settings → Secrets and variables → Actions** (as Repository Secrets or Variables) and re-run this workflow to enable in-app **অ্যাডমিন লগইন**.
