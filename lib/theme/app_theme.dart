@@ -324,7 +324,30 @@ extension AppPaletteContext on BuildContext {
 }
 
 class AppTheme {
+  /// Default Bengali primary font family (retained for PDF export & defaults).
   static const String fontFamily = 'HindSiliguri';
+  static const String notoBengaliFontFamily = 'NotoSansBengali';
+  static const String englishFontFamily = 'Inter';
+
+  static const List<String> bnFontFamilyFallback = [
+    notoBengaliFontFamily,
+    'Noto Sans Bengali',
+    englishFontFamily,
+    'sans-serif',
+  ];
+
+  static const List<String> enFontFamilyFallback = [
+    fontFamily,
+    notoBengaliFontFamily,
+    'Noto Sans Bengali',
+    'sans-serif',
+  ];
+
+  static String fontFamilyFor(String langCode) =>
+      langCode == 'en' ? englishFontFamily : fontFamily;
+
+  static List<String> fontFamilyFallbackFor(String langCode) =>
+      langCode == 'en' ? enFontFamilyFallback : bnFontFamilyFallback;
 
   static SystemUiOverlayStyle overlayStyleFor(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
@@ -340,14 +363,24 @@ class AppTheme {
     );
   }
 
-  static ThemeData get lightTheme =>
-      _buildTheme(AppPalette.light, Brightness.light);
+  static ThemeData get lightTheme => lightThemeFor('bn');
 
-  static ThemeData get darkTheme =>
-      _buildTheme(AppPalette.dark, Brightness.dark);
+  static ThemeData get darkTheme => darkThemeFor('bn');
 
-  static ThemeData _buildTheme(AppPalette p, Brightness brightness) {
+  static ThemeData lightThemeFor(String langCode) =>
+      _buildTheme(AppPalette.light, Brightness.light, langCode: langCode);
+
+  static ThemeData darkThemeFor(String langCode) =>
+      _buildTheme(AppPalette.dark, Brightness.dark, langCode: langCode);
+
+  static ThemeData _buildTheme(
+    AppPalette p,
+    Brightness brightness, {
+    String langCode = 'bn',
+  }) {
     final isDark = brightness == Brightness.dark;
+    final primaryFont = fontFamilyFor(langCode);
+    final fallbackFonts = fontFamilyFallbackFor(langCode);
     final baseScheme = ColorScheme.fromSeed(
       seedColor: AppColors.primary,
       brightness: brightness,
@@ -379,7 +412,8 @@ class AppTheme {
       brightness: brightness,
       colorScheme: colorScheme,
       extensions: [p],
-      fontFamily: fontFamily,
+      fontFamily: primaryFont,
+      fontFamilyFallback: fallbackFonts,
       scaffoldBackgroundColor: p.background,
       canvasColor: p.surface,
       appBarTheme: AppBarTheme(
@@ -391,10 +425,12 @@ class AppTheme {
         centerTitle: false,
         systemOverlayStyle: overlayStyleFor(brightness),
         titleTextStyle: TextStyle(
-          fontFamily: fontFamily,
+          fontFamily: primaryFont,
+          fontFamilyFallback: fallbackFonts,
           fontSize: 20,
           fontWeight: FontWeight.w600,
           color: p.textPrimary,
+          height: 1.35,
         ),
         iconTheme: IconThemeData(color: p.textPrimary),
       ),
@@ -415,16 +451,19 @@ class AppTheme {
           borderRadius: BorderRadius.circular(20),
         ),
         titleTextStyle: TextStyle(
-          fontFamily: fontFamily,
+          fontFamily: primaryFont,
+          fontFamilyFallback: fallbackFonts,
           fontSize: 19,
           fontWeight: FontWeight.w700,
           color: p.textPrimary,
+          height: 1.35,
         ),
         contentTextStyle: TextStyle(
-          fontFamily: fontFamily,
+          fontFamily: primaryFont,
+          fontFamilyFallback: fallbackFonts,
           fontSize: 14.5,
           color: p.textSecondary,
-          height: 1.45,
+          height: 1.5,
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
@@ -476,7 +515,8 @@ class AppTheme {
             borderRadius: BorderRadius.circular(12),
           ),
           textStyle: TextStyle(
-            fontFamily: fontFamily,
+            fontFamily: primaryFont,
+            fontFamilyFallback: fallbackFonts,
             fontSize: 16,
             fontWeight: FontWeight.w600,
           ),
@@ -491,7 +531,8 @@ class AppTheme {
             borderRadius: BorderRadius.circular(12),
           ),
           textStyle: TextStyle(
-            fontFamily: fontFamily,
+            fontFamily: primaryFont,
+            fontFamilyFallback: fallbackFonts,
             fontSize: 15,
             fontWeight: FontWeight.w600,
           ),
@@ -501,7 +542,8 @@ class AppTheme {
         style: TextButton.styleFrom(
           foregroundColor: p.primary,
           textStyle: TextStyle(
-            fontFamily: fontFamily,
+            fontFamily: primaryFont,
+            fontFamilyFallback: fallbackFonts,
             fontSize: 14.5,
             fontWeight: FontWeight.w600,
           ),
@@ -511,6 +553,12 @@ class AppTheme {
         backgroundColor: p.primary,
         foregroundColor: p.onPrimary,
         elevation: 3,
+        extendedTextStyle: TextStyle(
+          fontFamily: primaryFont,
+          fontFamilyFallback: fallbackFonts,
+          fontSize: 14.5,
+          fontWeight: FontWeight.w600,
+        ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
         ),
@@ -532,11 +580,13 @@ class AppTheme {
           borderSide: BorderSide(color: p.primary, width: 1.5),
         ),
         labelStyle: TextStyle(
-          fontFamily: fontFamily,
+          fontFamily: primaryFont,
+          fontFamilyFallback: fallbackFonts,
           color: p.textSecondary,
         ),
         hintStyle: TextStyle(
-          fontFamily: fontFamily,
+          fontFamily: primaryFont,
+          fontFamilyFallback: fallbackFonts,
           color: p.textMuted,
         ),
         prefixIconColor: p.textSecondary,
@@ -548,12 +598,14 @@ class AppTheme {
         checkmarkColor: p.primaryDark,
         side: BorderSide(color: p.border),
         labelStyle: TextStyle(
-          fontFamily: fontFamily,
+          fontFamily: primaryFont,
+          fontFamilyFallback: fallbackFonts,
           fontSize: 13.5,
           color: p.textPrimary,
         ),
         secondaryLabelStyle: TextStyle(
-          fontFamily: fontFamily,
+          fontFamily: primaryFont,
+          fontFamilyFallback: fallbackFonts,
           fontSize: 13.5,
           fontWeight: FontWeight.w600,
           color: p.primaryDark,
@@ -579,7 +631,8 @@ class AppTheme {
           side: WidgetStateProperty.all(BorderSide(color: p.border)),
           textStyle: WidgetStateProperty.all(
             TextStyle(
-              fontFamily: fontFamily,
+              fontFamily: primaryFont,
+              fontFamilyFallback: fallbackFonts,
               fontSize: 13.5,
               fontWeight: FontWeight.w600,
             ),
@@ -632,14 +685,16 @@ class AppTheme {
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
             return TextStyle(
-              fontFamily: fontFamily,
+              fontFamily: primaryFont,
+              fontFamilyFallback: fallbackFonts,
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
               color: p.primaryDark,
             );
           }
           return TextStyle(
-            fontFamily: fontFamily,
+            fontFamily: primaryFont,
+            fontFamilyFallback: fallbackFonts,
             fontSize: 12,
             fontWeight: FontWeight.w500,
             color: p.textSecondary,
@@ -661,9 +716,11 @@ class AppTheme {
         behavior: SnackBarBehavior.floating,
         backgroundColor: p.snackBarBg,
         contentTextStyle: TextStyle(
-          fontFamily: fontFamily,
+          fontFamily: primaryFont,
+          fontFamilyFallback: fallbackFonts,
           fontSize: 14,
           color: p.snackBarFg,
+          height: 1.48,
         ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
@@ -675,43 +732,49 @@ class AppTheme {
       ),
       textTheme: TextTheme(
         headlineMedium: TextStyle(
-          fontFamily: fontFamily,
+          fontFamily: primaryFont,
+          fontFamilyFallback: fallbackFonts,
           fontSize: 24,
           fontWeight: FontWeight.w700,
           color: p.textPrimary,
-          height: 1.3,
+          height: 1.35,
         ),
         titleLarge: TextStyle(
-          fontFamily: fontFamily,
+          fontFamily: primaryFont,
+          fontFamilyFallback: fallbackFonts,
           fontSize: 19,
-          fontWeight: FontWeight.w600,
-          color: p.textPrimary,
-          height: 1.3,
-        ),
-        titleMedium: TextStyle(
-          fontFamily: fontFamily,
-          fontSize: 16,
           fontWeight: FontWeight.w600,
           color: p.textPrimary,
           height: 1.35,
         ),
+        titleMedium: TextStyle(
+          fontFamily: primaryFont,
+          fontFamilyFallback: fallbackFonts,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+          color: p.textPrimary,
+          height: 1.4,
+        ),
         bodyLarge: TextStyle(
-          fontFamily: fontFamily,
+          fontFamily: primaryFont,
+          fontFamilyFallback: fallbackFonts,
           fontSize: 15,
           color: p.textPrimary,
-          height: 1.5,
+          height: 1.52,
         ),
         bodyMedium: TextStyle(
-          fontFamily: fontFamily,
+          fontFamily: primaryFont,
+          fontFamilyFallback: fallbackFonts,
           fontSize: 14,
           color: p.textSecondary,
-          height: 1.45,
+          height: 1.5,
         ),
         bodySmall: TextStyle(
-          fontFamily: fontFamily,
+          fontFamily: primaryFont,
+          fontFamilyFallback: fallbackFonts,
           fontSize: 12.5,
           color: p.textMuted,
-          height: 1.4,
+          height: 1.48,
         ),
       ),
     );

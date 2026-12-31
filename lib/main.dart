@@ -61,8 +61,8 @@ class PsoriasisCareApp extends StatelessWidget {
             return MaterialApp(
               title: '${AppConstants.appNameBn} (${AppConstants.appNameEn})',
               debugShowCheckedModeBanner: false,
-              theme: AppTheme.lightTheme,
-              darkTheme: AppTheme.darkTheme,
+              theme: AppTheme.lightThemeFor(langCode),
+              darkTheme: AppTheme.darkThemeFor(langCode),
               themeMode: themeMode,
               locale: locale,
               supportedLocales: const [

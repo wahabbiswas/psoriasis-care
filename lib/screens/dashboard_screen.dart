@@ -590,9 +590,12 @@ class DashboardScreenState extends State<DashboardScreen> {
                               : '${BnFormat.dateShort(BnFormat.parseIsoDate(item.date))}\n${BnFormat.decimal(s.y)} / ১০',
                           TextStyle(
                             color: p.tooltipFg,
-                            fontFamily: AppTheme.fontFamily,
+                            fontFamily: AppTheme.fontFamilyFor(en ? 'en' : 'bn'),
+                            fontFamilyFallback:
+                                AppTheme.fontFamilyFallbackFor(en ? 'en' : 'bn'),
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
+                            height: 1.48,
                           ),
                         );
                       }).toList(),
