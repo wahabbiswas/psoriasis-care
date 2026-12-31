@@ -40,6 +40,41 @@ class RemoteBackupMeta {
   });
 }
 
+class RemoteBackupPreview {
+  final String fileId;
+  final DateTime? modifiedTime;
+  final DateTime? createdAt;
+  final int sizeBytes;
+  final int symptomsCount;
+  final int triggersCount;
+  final int medicationsCount;
+  final int photosCount;
+  final int prescriptionsCount;
+  final List<int> zipBytes;
+
+  const RemoteBackupPreview({
+    required this.fileId,
+    required this.modifiedTime,
+    required this.createdAt,
+    required this.sizeBytes,
+    required this.symptomsCount,
+    required this.triggersCount,
+    required this.medicationsCount,
+    required this.photosCount,
+    required this.prescriptionsCount,
+    required this.zipBytes,
+  });
+
+  DateTime? get displayTime => createdAt ?? modifiedTime;
+
+  int get totalItems =>
+      symptomsCount +
+      triggersCount +
+      medicationsCount +
+      photosCount +
+      prescriptionsCount;
+}
+
 class BackupSummary {
   final DateTime timestamp;
   final int sizeBytes;
@@ -167,22 +202,22 @@ class GoogleDriveBackupService {
   }
 
   Future<GoogleSignInAccount> _requireAccount() async {
-  final existing =
-      _googleSignIn.currentUser ?? await _googleSignIn.signInSilently();
-  if (existing != null) {
-    await SettingsService.instance.setGoogleAccount(
-      email: existing.email,
-      displayName: existing.displayName ?? '',
-    );
-    return existing;
-  }
+    final existing =
+        _googleSignIn.currentUser ?? await _googleSignIn.signInSilently();
+    if (existing != null) {
+      await SettingsService.instance.setGoogleAccount(
+        email: existing.email,
+        displayName: existing.displayName ?? '',
+      );
+      return existing;
+    }
 
-  final signedIn = await signIn();
-  if (signedIn == null) {
-    throw const DriveBackupException('Gmail লগইন বাতিল করা হয়েছে।');
+    final signedIn = await signIn();
+    if (signedIn == null) {
+      throw const DriveBackupException('Gmail লগইন বাতিল করা হয়েছে।');
+    }
+    return signedIn;
   }
-  return signedIn;
-}
 
   Future<RemoteBackupMeta?> _findRemoteBackup(drive.DriveApi driveApi) async {
     final list = await driveApi.files.list(
@@ -211,7 +246,7 @@ class GoogleDriveBackupService {
     try {
       final driveApi = drive.DriveApi(client);
       return await _findRemoteBackup(driveApi);
-            } on DriveBackupException {
+    } on DriveBackupException {
       rethrow;
     } on drive.DetailedApiRequestError catch (e) {
       throw DriveBackupException('Drive ${e.status}: ${e.message}');
@@ -224,6 +259,79 @@ class GoogleDriveBackupService {
     }
   }
 
+  Future<RemoteBackupPreview?> fetchRemoteBackupPreview() async {
+    final account = await _requireAccount();
+    final headers = await account.authHeaders;
+    final client = _GoogleAuthClient(headers);
+    try {
+      final driveApi = drive.DriveApi(client);
+      final remote = await _findRemoteBackup(driveApi);
+      if (remote == null) return null;
+
+      final response = await driveApi.files.get(
+        remote.fileId,
+        downloadOptions: drive.DownloadOptions.fullMedia,
+      );
+      if (response is! drive.Media) {
+        throw const DriveBackupException('ব্যাকআপ ফাইল ডাউনলোড করা যায়নি।');
+      }
+
+      final builder = BytesBuilder(copy: false);
+      await for (final chunk in response.stream) {
+        builder.add(chunk);
+      }
+      final zipBytes = builder.takeBytes();
+
+      final archive = ZipDecoder().decodeBytes(zipBytes);
+      ArchiveFile? backupJsonFile;
+      for (final f in archive.files) {
+        if (f.isFile && f.name.replaceAll('\\', '/') == 'backup.json') {
+          backupJsonFile = f;
+          break;
+        }
+      }
+      if (backupJsonFile == null) {
+        throw const DriveBackupException(
+          'ব্যাকআপ ফাইলটি অসম্পূর্ণ বা সঠিক ফরম্যাটে নেই (backup.json পাওয়া যায়নি)।',
+        );
+      }
+
+      final decoded = jsonDecode(
+        utf8.decode(backupJsonFile.content as List<int>),
+      ) as Map<String, dynamic>;
+
+      int countList(String key) {
+        final raw = decoded[key];
+        return raw is List ? raw.length : 0;
+      }
+
+      final rawCreatedAt = (decoded['created_at'] ?? '').toString();
+      final createdAt = DateTime.tryParse(rawCreatedAt);
+
+      return RemoteBackupPreview(
+        fileId: remote.fileId,
+        modifiedTime: remote.modifiedTime,
+        createdAt: createdAt,
+        sizeBytes: zipBytes.isNotEmpty ? zipBytes.length : remote.sizeBytes,
+        symptomsCount: countList('symptoms'),
+        triggersCount: countList('triggers'),
+        medicationsCount: countList('medications'),
+        photosCount: countList('photos'),
+        prescriptionsCount: countList('prescriptions'),
+        zipBytes: zipBytes,
+      );
+    } on DriveBackupException {
+      rethrow;
+    } on drive.DetailedApiRequestError catch (e) {
+      throw DriveBackupException('Drive ${e.status}: ${e.message}');
+    } catch (e) {
+      final msg = e.toString();
+      final shortMsg = msg.length > 160 ? msg.substring(0, 160) : msg;
+      throw DriveBackupException('ব্যাকআপ যাচাই ত্রুটি: $shortMsg');
+    } finally {
+      client.close();
+    }
+  }
 
   Future<BackupSummary> backupNow() async {
     final account = await _requireAccount();
@@ -259,8 +367,16 @@ class GoogleDriveBackupService {
           skippedImages++;
           map['archive_path'] = '';
         }
-      
-        }
+      } else {
+        skippedImages++;
+        map['archive_path'] = '';
+      }
+      map['image_path'] = '';
+      serializedPhotos.add(map);
+    }
+
+    final serializedPrescriptions = <Map<String, dynamic>>[];
+    for (int i = 0; i < prescriptions.length; i++) {
       final rx = prescriptions[i];
       final map = rx.toMap()..remove('id');
       final file = File(rx.imagePath);
@@ -347,6 +463,14 @@ class GoogleDriveBackupService {
       sizeBytes: zipBytes.length,
     );
 
+    if (SettingsService.instance.backupReminderEnabled) {
+      try {
+        await NotificationService.instance.scheduleBackupReminder();
+      } catch (_) {
+        // Keep backup successful even if notification rescheduling fails.
+      }
+    }
+
     return BackupSummary(
       timestamp: now,
       sizeBytes: zipBytes.length,
@@ -359,44 +483,50 @@ class GoogleDriveBackupService {
     );
   }
 
-  Future<BackupSummary> restoreFromCloud() async {
-    final account = await _requireAccount();
-    final headers = await account.authHeaders;
-    final client = _GoogleAuthClient(headers);
-
+  Future<BackupSummary> restoreFromCloud({
+    List<int>? preloadedZipBytes,
+    DateTime? preloadedModifiedTime,
+  }) async {
     List<int> zipBytes;
-    DateTime? remoteTime;
-    try {
-      final driveApi = drive.DriveApi(client);
-      final remote = await _findRemoteBackup(driveApi);
-      if (remote == null) {
-        throw const DriveBackupException(
-          'আপনার Google Drive-এ এখনো কোনো ব্যাকআপ পাওয়া যায়নি।',
+    DateTime? remoteTime = preloadedModifiedTime;
+    if (preloadedZipBytes != null) {
+      zipBytes = preloadedZipBytes;
+    } else {
+      final account = await _requireAccount();
+      final headers = await account.authHeaders;
+      final client = _GoogleAuthClient(headers);
+      try {
+        final driveApi = drive.DriveApi(client);
+        final remote = await _findRemoteBackup(driveApi);
+        if (remote == null) {
+          throw const DriveBackupException(
+            'আপনার Google Drive-এ এখনো কোনো ব্যাকআপ পাওয়া যায়নি।',
+          );
+        }
+        remoteTime = remote.modifiedTime;
+
+        final response = await driveApi.files.get(
+          remote.fileId,
+          downloadOptions: drive.DownloadOptions.fullMedia,
         );
-      }
-      remoteTime = remote.modifiedTime;
+        if (response is! drive.Media) {
+          throw const DriveBackupException('ব্যাকআপ ফাইল ডাউনলোড করা যায়নি।');
+        }
 
-      final response = await driveApi.files.get(
-        remote.fileId,
-        downloadOptions: drive.DownloadOptions.fullMedia,
-      );
-      if (response is! drive.Media) {
-        throw const DriveBackupException('ব্যাকআপ ফাইল ডাউনলোড করা যায়নি।');
+        final builder = BytesBuilder(copy: false);
+        await for (final chunk in response.stream) {
+          builder.add(chunk);
+        }
+        zipBytes = builder.takeBytes();
+      } on DriveBackupException {
+        rethrow;
+      } catch (e) {
+        throw DriveBackupException(
+          'ক্লাউড থেকে ব্যাকআপ ডাউনলোড ব্যর্থ হয়েছে। ($e)',
+        );
+      } finally {
+        client.close();
       }
-
-      final builder = BytesBuilder(copy: false);
-      await for (final chunk in response.stream) {
-        builder.add(chunk);
-      }
-      zipBytes = builder.takeBytes();
-    } on DriveBackupException {
-      rethrow;
-    } catch (e) {
-      throw DriveBackupException(
-        'ক্লাউড থেকে ব্যাকআপ ডাউনলোড ব্যর্থ হয়েছে। ($e)',
-      );
-    } finally {
-      client.close();
     }
 
     final archive = ZipDecoder().decodeBytes(zipBytes);
@@ -495,8 +625,8 @@ class GoogleDriveBackupService {
     }
 
     final rawCreatedAt = (decoded['created_at'] ?? '').toString();
-final createdAt = DateTime.tryParse(rawCreatedAt) ?? DateTime.now();
-
+    final createdAt =
+        DateTime.tryParse(rawCreatedAt) ?? remoteTime ?? DateTime.now();
 
     await SettingsService.instance.setLastBackupMeta(
       timestamp: createdAt,
@@ -514,5 +644,4 @@ final createdAt = DateTime.tryParse(rawCreatedAt) ?? DateTime.now();
       skippedImages: skippedImages,
     );
   }
-}
 }

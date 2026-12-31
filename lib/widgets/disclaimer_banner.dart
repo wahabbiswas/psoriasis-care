@@ -14,6 +14,7 @@ class DisclaimerBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: () {
@@ -26,26 +27,26 @@ class DisclaimerBanner extends StatelessWidget {
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: AppColors.accentLight,
+          color: p.accentLight,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.accent.withValues(alpha: 0.3)),
+          border: Border.all(color: p.accent.withValues(alpha: 0.3)),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.info_outline, size: 18, color: AppColors.accent),
+            Icon(Icons.info_outline, size: 18, color: p.accent),
             SizedBox(width: 8),
             Expanded(
               child: Text(
                 text,
                 style: TextStyle(
                   fontSize: 12.5,
-                  color: Color(0xFF6B4810),
+                  color: p.accentText,
                   height: 1.4,
                 ),
               ),
             ),
-            Icon(Icons.chevron_right, size: 18, color: AppColors.accent),
+            Icon(Icons.chevron_right, size: 18, color: p.accent),
           ],
         ),
       ),

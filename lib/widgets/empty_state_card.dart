@@ -20,13 +20,14 @@ class EmptyStateCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.symmetric(horizontal: 24, vertical: 34),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: p.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: p.border),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -35,10 +36,10 @@ class EmptyStateCard extends StatelessWidget {
             width: 64,
             height: 64,
             decoration: BoxDecoration(
-              color: AppColors.primaryLight,
+              color: p.primaryLight,
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, size: 32, color: AppColors.primary),
+            child: Icon(icon, size: 32, color: p.primary),
           ),
           SizedBox(height: 16),
           Text(
@@ -47,7 +48,7 @@ class EmptyStateCard extends StatelessWidget {
             style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
+              color: p.textPrimary,
             ),
           ),
           SizedBox(height: 6),
@@ -56,7 +57,7 @@ class EmptyStateCard extends StatelessWidget {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13.5,
-              color: AppColors.textSecondary,
+              color: p.textSecondary,
               height: 1.45,
             ),
           ),

@@ -15,8 +15,9 @@ class SeverityBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = AppColors.forSeverity(score);
-    final bg = AppColors.bgForSeverity(score);
+    final p = context.palette;
+    final fg = p.forSeverity(score);
+    final bg = p.bgForSeverity(score);
     final text = showNumber
         ? '${BnFormat.severityLabel(score)} (${BnFormat.decimal(score)})'
         : BnFormat.severityLabel(score);
@@ -26,7 +27,7 @@ class SeverityBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: fg.withValues(alpha: 0.28)),
+        border: Border.all(color: fg.withValues(alpha: 0.3)),
       ),
       child: Text(
         text,

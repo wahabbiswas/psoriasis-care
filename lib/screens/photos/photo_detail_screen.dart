@@ -116,6 +116,7 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
   }
 
   Future<void> _deletePhoto() async {
+    final p = context.palette;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -128,7 +129,7 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('মুছে ফেলুন', style: TextStyle(color: AppColors.danger)),
+            child: Text('মুছে ফেলুন', style: TextStyle(color: p.danger)),
           ),
         ],
       ),
@@ -143,6 +144,7 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -160,7 +162,7 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
             IconButton(
               tooltip: 'মুছে ফেলুন',
               onPressed: _deletePhoto,
-              icon: Icon(Icons.delete_outline, color: AppColors.danger),
+              icon: Icon(Icons.delete_outline, color: p.danger),
             ),
           ],
         ),
@@ -191,8 +193,8 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
               width: double.infinity,
               padding: EdgeInsets.fromLTRB(18, 16, 18, 22),
               decoration: BoxDecoration(
-                color: AppColors.surface,
-                border: Border(top: BorderSide(color: AppColors.border)),
+                color: p.surface,
+                border: Border(top: BorderSide(color: p.border)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -206,7 +208,7 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
+                            color: p.textPrimary,
                           ),
                         ),
                       ),
@@ -219,7 +221,7 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
                       _photo.note.trim(),
                       style: TextStyle(
                         fontSize: 14,
-                        color: AppColors.textSecondary,
+                        color: p.textSecondary,
                       ),
                     ),
                   ],

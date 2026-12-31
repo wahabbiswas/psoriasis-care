@@ -23,6 +23,9 @@ Future<void> main() async {
 
   try {
     await NotificationService.instance.init();
+    if (SettingsService.instance.backupReminderEnabled) {
+      await NotificationService.instance.scheduleBackupReminder();
+    }
   } catch (_) {
     // Allow app launch even if notification initialization fails on a device.
   }
@@ -37,23 +40,37 @@ class PsoriasisCareApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final accepted = SettingsService.instance.disclaimerAccepted;
 
-    return MaterialApp(
-      title: '${AppConstants.appNameBn} (${AppConstants.appNameEn})',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      locale: const Locale('bn', 'BD'),
-      supportedLocales: const [
-        Locale('bn', 'BD'),
-        Locale('en', 'US'),
-      ],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      home: accepted
-          ? const HomeShell()
-          : const DisclaimerScreen(isGate: true),
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: SettingsService.instance.themeModeNotifier,
+      builder: (context, themeMode, _) {
+        return MaterialApp(
+          title: '${AppConstants.appNameBn} (${AppConstants.appNameEn})',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: themeMode,
+          locale: const Locale('bn', 'BD'),
+          supportedLocales: const [
+            Locale('bn', 'BD'),
+            Locale('en', 'US'),
+          ],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          builder: (context, child) {
+            final brightness = Theme.of(context).brightness;
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: AppTheme.overlayStyleFor(brightness),
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
+          home: accepted
+              ? const HomeShell()
+              : const DisclaimerScreen(isGate: true),
+        );
+      },
     );
   }
 }
