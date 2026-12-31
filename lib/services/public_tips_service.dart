@@ -74,7 +74,15 @@ class PublicTipsService {
         }
       }
     }
-    return result;
+    // Keep newest dated tips (e.g., today's daily tip) at the top, preserving
+    // original order for tips that share the same date or omit a date.
+    final indexed = result.asMap().entries.toList()
+      ..sort((a, b) {
+        final dateCmp = b.value.date.compareTo(a.value.date);
+        if (dateCmp != 0) return dateCmp;
+        return a.key.compareTo(b.key);
+      });
+    return indexed.map((e) => e.value).toList();
   }
 
   PublicTipsResult loadCachedTips() {

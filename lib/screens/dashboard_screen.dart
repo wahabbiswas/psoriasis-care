@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import '../models/medication.dart';
 import '../models/symptom_entry.dart';
 import '../services/database_helper.dart';
-import '../services/settings_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/bengali_format.dart';
 import '../utils/constants.dart';
@@ -76,25 +75,48 @@ class DashboardScreenState extends State<DashboardScreen> {
     final p = context.palette;
     final now = DateTime.now();
     final tipIndex = now.day % AppConstants.dailyTips.length;
-    final userName = SettingsService.instance.userName;
 
     return Scaffold(
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        title: Row(
           children: [
-            Text(
-              userName.isEmpty
-                  ? AppConstants.appNameBn
-                  : 'নমস্কার / সালাম, $userName',
-              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+            Container(
+              width: 36,
+              height: 36,
+              padding: EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: p.border),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.asset(
+                  AppConstants.appLogoAsset,
+                  fit: BoxFit.contain,
+                ),
+              ),
             ),
-            Text(
-              BnFormat.dateWithWeekday(now),
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w400,
-                color: p.textSecondary,
+            SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    AppConstants.appNameBn,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  ),
+                  Text(
+                    BnFormat.dateWithWeekday(now),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w400,
+                      color: p.textSecondary,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

@@ -287,4 +287,50 @@ void main() {
       expect(notes, isEmpty);
     });
   });
+
+  group('Firestore PublicTip mapping', () {
+    test('fromFirestore handles string date, defaults, and createdByUid', () {
+      final tip = PublicTip.fromFirestore('doc_123', {
+        'title': 'ত্বক পরিষ্কার রাখুন',
+        'content': 'হালকা সাবান ব্যবহার করুন।',
+        'category': 'ত্বকের যত্ন',
+        'author': 'সোরিয়াসিস সহায়িকা টিম',
+        'date': '2026-12-25',
+        'source': 'manual',
+        'createdByUid': 'uid_admin',
+      });
+      expect(tip.id, 'doc_123');
+      expect(tip.title, 'ত্বক পরিষ্কার রাখুন');
+      expect(tip.category, 'ত্বকের যত্ন');
+      expect(tip.date, '2026-12-25');
+      expect(tip.isManual, isTrue);
+      expect(tip.createdByUid, 'uid_admin');
+
+      final updated = tip.copyWith(title: 'নতুন শিরোনাম');
+      expect(updated.id, 'doc_123');
+      expect(updated.title, 'নতুন শিরোনাম');
+      expect(updated.content, 'হালকা সাবান ব্যবহার করুন।');
+    });
+
+    test('toFirestoreMap sets normalized source and preserves creator uid', () {
+      const tip = PublicTip(
+        id: 'd1',
+        title: 'টিপস',
+        content: 'বিস্তারিত',
+        category: 'ঘুম ও চাপ',
+        author: 'টিম',
+        date: '2026-12-25',
+        source: 'unknown',
+      );
+      final map = tip.toFirestoreMap(uid: 'admin_1', isNew: true);
+      expect(map['source'], 'manual');
+      expect(map['createdByUid'], 'admin_1');
+      expect(map.containsKey('createdAt'), isTrue);
+      expect(map.containsKey('updatedAt'), isTrue);
+
+      final editMap = tip.toFirestoreMap(uid: 'admin_2', isNew: false);
+      expect(editMap.containsKey('createdAt'), isFalse);
+      expect(editMap.containsKey('updatedAt'), isTrue);
+    });
+  });
 }

@@ -18,6 +18,7 @@ class AppConstants {
   static const String appNameBn = 'সোরিয়াসিস সহায়িকা';
   static const String appNameEn = 'Psoriasis Care';
   static const String appVersion = '১.০.০';
+  static const String appLogoAsset = 'assets/images/app_logo.png';
 
   static const List<String> bodyAreas = [
     'মাথার ত্বক',

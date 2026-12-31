@@ -5,6 +5,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'screens/disclaimer_screen.dart';
 import 'screens/home_shell.dart';
 import 'services/database_helper.dart';
+import 'services/firebase_bootstrap.dart';
+import 'services/firebase_tips_service.dart';
 import 'services/notification_service.dart';
 import 'services/settings_service.dart';
 import 'theme/app_theme.dart';
@@ -20,6 +22,11 @@ Future<void> main() async {
 
   await SettingsService.instance.init();
   await DatabaseHelper.instance.database;
+
+  final firebaseReady = await FirebaseBootstrap.initialize();
+  if (firebaseReady) {
+    FirebaseTipsService.instance.startAuthListener();
+  }
 
   try {
     await NotificationService.instance.init();
