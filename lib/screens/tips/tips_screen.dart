@@ -237,14 +237,25 @@ class _TipsScreenState extends State<TipsScreen>
 
   Future<void> _openAdminLogin() async {
     if (!FirebaseTipsService.instance.isAvailable) {
+      final initFailed = FirebaseTipsService.instance.initFailed;
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Firebase কনফিগার করা নেই'),
-          content: const Text(
-            'সরাসরি টিপস প্রকাশের জন্য এই বিল্ডে Firebase Auth ও Cloud Firestore কনফিগার করতে হবে। '
-            'বর্তমানে অ্যাপটি অফলাইন ক্যাশ ও GitHub টিপস ফিডে চলছে।\n\n'
-            'সেটআপের জন্য README.md-এর Firebase নির্দেশনা দেখুন।',
+          title: Text(
+            initFailed
+                ? 'Firebase চালু করা যায়নি'
+                : 'Firebase কনফিগার করা নেই',
+          ),
+          content: Text(
+            initFailed
+                ? 'এই বিল্ডে FIREBASE_* তথ্য পাওয়া গেছে, কিন্তু Firebase চালু হতে পারেনি। '
+                    'GitHub Secrets-এর FIREBASE_API_KEY, FIREBASE_APP_ID, '
+                    'FIREBASE_MESSAGING_SENDER_ID ও FIREBASE_PROJECT_ID মানগুলো '
+                    'আবার যাচাই করে নতুন APK বিল্ড করুন।\n\n'
+                    'বর্তমানে অ্যাপটি অফলাইন ক্যাশ ও GitHub টিপস ফিডে চলছে।'
+                : 'সরাসরি টিপস প্রকাশের জন্য এই বিল্ডে Firebase Auth ও Cloud Firestore কনফিগার করতে হবে। '
+                    'বর্তমানে অ্যাপটি অফলাইন ক্যাশ ও GitHub টিপস ফিডে চলছে।\n\n'
+                    'সেটআপের জন্য README.md-এর Firebase নির্দেশনা দেখুন।',
           ),
           actions: [
             TextButton(

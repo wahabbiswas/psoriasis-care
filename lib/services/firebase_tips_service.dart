@@ -36,6 +36,8 @@ class FirebaseTipsService {
 
   bool get isAvailable => FirebaseBootstrap.isInitialized;
 
+  bool get initFailed => FirebaseBootstrap.initStatus == 'init_failed';
+
   User? get currentUser {
     if (!isAvailable) return null;
     try {
@@ -356,6 +358,8 @@ class FirebaseTipsService {
         return 'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।';
       case 'network-request-failed':
         return 'ইন্টারনেট সংযোগ নেই। অনলাইনে এসে আবার চেষ্টা করুন।';
+      case 'operation-not-allowed':
+        return 'Firebase Console-এ Email/Password লগইন চালু করা নেই।';
       default:
         return 'অ্যাডমিন লগইন ব্যর্থ হয়েছে ($code)।';
     }
