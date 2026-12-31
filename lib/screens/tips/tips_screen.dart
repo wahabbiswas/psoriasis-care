@@ -166,223 +166,63 @@ class _TipsScreenState extends State<TipsScreen>
     }
   }
 
-  void _showSnack(String message) {
+  void _showSnack(String message, {bool isError = false}) {
     if (!mounted) return;
     final p = context.palette;
-    ScaffoldMessenger.of(context).showSnackBar(
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
       SnackBar(
-        backgroundColor: p.snackBarBg,
-        content: Text(message, style: TextStyle(color: p.snackBarFg)),
+        backgroundColor: isError ? p.danger : p.snackBarBg,
+        content: Text(
+          message,
+          style: TextStyle(color: isError ? Colors.white : p.snackBarFg),
+        ),
       ),
     );
   }
 
-  Future<void> _openGitHubTipsEditor() async {
+  Future<bool> _openGitHubTipsEditor() async {
     final uri = Uri.parse(AppConstants.tipsGitHubEditUrl);
     try {
       final launched = await launchUrl(
         uri,
         mode: LaunchMode.externalApplication,
       );
-      if (!launched) {
-        await Clipboard.setData(
-          const ClipboardData(text: AppConstants.tipsGitHubEditUrl),
+      if (launched) {
+        _showSnack(
+          'GitHub এডিটর খোলা হচ্ছে—public/tips.json-এর tips তালিকায় JSON পেস্ট করে কমিট করুন।',
         );
-        _showSnack('ব্রাউজার খোলা যায়নি—GitHub এডিট লিংক কপি করা হয়েছে।');
+        return true;
       }
     } catch (_) {
+      // Fall through to clipboard fallback below.
+    }
+
+    try {
       await Clipboard.setData(
         const ClipboardData(text: AppConstants.tipsGitHubEditUrl),
       );
       _showSnack('ব্রাউজার খোলা যায়নি—GitHub এডিট লিংক কপি করা হয়েছে।');
+    } catch (_) {
+      _showSnack(
+        'ব্রাউজার খোলা যায়নি এবং লিংক কপি করা সম্ভব হয়নি।',
+        isError: true,
+      );
     }
+    return false;
   }
 
   Future<void> _openAuthorPublishHelper() async {
-    final now = DateTime.now();
-    final todayIso = BnFormat.dateIso(now);
-    final suffix = (now.millisecondsSinceEpoch % 10000)
-        .toString()
-        .padLeft(4, '0');
-    final generatedId = 'manual-${todayIso.replaceAll('-', '')}-$suffix';
-
-    final titleCtrl = TextEditingController();
-    final contentCtrl = TextEditingController();
-    final authorCtrl =
-        TextEditingController(text: 'সোরিয়াসিস সহায়িকা টিম');
-    var selectedCategory = AppConstants.publicTipCategories.first;
-
-    PublicTip buildPreviewTip() {
-      return PublicTip(
-        id: generatedId,
-        category: selectedCategory,
-        title: titleCtrl.text.trim(),
-        content: contentCtrl.text.trim(),
-        author: authorCtrl.text.trim().isEmpty
-            ? 'সোরিয়াসিস সহায়িকা টিম'
-            : authorCtrl.text.trim(),
-        source: 'manual',
-        date: todayIso,
-      );
-    }
-
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (ctx) {
-        final p = ctx.palette;
-        return StatefulBuilder(
-          builder: (ctx, setSheetState) {
-            final previewJson = buildPreviewTip().toFormattedJson();
-            return SafeArea(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  16,
-                  4,
-                  16,
-                  MediaQuery.of(ctx).viewInsets.bottom + 20,
-                ),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        'লেখকের টিপস তৈরি ও প্রকাশ',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: p.textPrimary,
-                        ),
-                      ),
-                      SizedBox(height: 4),
-                      Text(
-                        'কোনো টোকেন বা পাসওয়ার্ড অ্যাপে সংরক্ষিত থাকে না। টিপস লিখে JSON কপি করুন, তারপর GitHub ওয়েব এডিটরে public/tips.json-এ যোগ করে কমিট করুন।',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: p.textSecondary,
-                          height: 1.4,
-                        ),
-                      ),
-                      SizedBox(height: 12),
-                      TextField(
-                        controller: titleCtrl,
-                        textInputAction: TextInputAction.next,
-                        onChanged: (_) => setSheetState(() {}),
-                        decoration: InputDecoration(
-                          labelText: 'টিপসের শিরোনাম *',
-                          hintText: 'যেমন: বর্ষায় ত্বকের ভাঁজ শুষ্ক রাখুন',
-                        ),
-                      ),
-                      SizedBox(height: 10),
-                      DropdownButtonFormField<String>(
-                        value: selectedCategory,
-                        decoration: InputDecoration(
-                          labelText: 'ক্যাটাগরি',
-                          prefixIcon:
-                              Icon(Icons.label_outline, color: p.primary),
-                        ),
-                        items: AppConstants.publicTipCategories
-                            .map((cat) => DropdownMenuItem(
-                                  value: cat,
-                                  child: Text(cat),
-                                ))
-                            .toList(),
-                        onChanged: (val) {
-                          if (val != null) {
-                            setSheetState(() => selectedCategory = val);
-                          }
-                        },
-                      ),
-                      SizedBox(height: 10),
-                      TextField(
-                        controller: contentCtrl,
-                        minLines: 3,
-                        maxLines: 6,
-                        onChanged: (_) => setSheetState(() {}),
-                        decoration: InputDecoration(
-                          labelText: 'টিপসের বিস্তারিত *',
-                          hintText: 'সাধারণ সচেতনতামূলক পরামর্শ লিখুন...',
-                          alignLabelWithHint: true,
-                        ),
-                      ),
-                      SizedBox(height: 10),
-                      TextField(
-                        controller: authorCtrl,
-                        onChanged: (_) => setSheetState(() {}),
-                        decoration: InputDecoration(
-                          labelText: 'লেখকের নাম',
-                          prefixIcon:
-                              Icon(Icons.person_outline, color: p.primary),
-                        ),
-                      ),
-                      SizedBox(height: 12),
-                      Container(
-                        padding: EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: p.primarySoft,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: p.border),
-                        ),
-                        child: SelectableText(
-                          previewJson,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: p.textPrimary,
-                            height: 1.35,
-                          ),
-                        ),
-                      ),
-                      SizedBox(height: 12),
-                      ElevatedButton.icon(
-                        onPressed: () async {
-                          if (titleCtrl.text.trim().isEmpty ||
-                              contentCtrl.text.trim().isEmpty) {
-                            ScaffoldMessenger.of(ctx).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'কপি করার আগে শিরোনাম ও বিস্তারিত লিখুন।',
-                                ),
-                              ),
-                            );
-                            return;
-                          }
-                          await Clipboard.setData(
-                            ClipboardData(text: previewJson),
-                          );
-                          if (ctx.mounted) {
-                            ScaffoldMessenger.of(ctx).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'ফরম্যাট করা JSON কপি হয়েছে। GitHub এডিটরে public/tips.json-এর tips তালিকায় পেস্ট করুন।',
-                                ),
-                              ),
-                            );
-                          }
-                        },
-                        icon: Icon(Icons.copy_outlined, size: 19),
-                        label: Text('JSON কপি করুন'),
-                      ),
-                      SizedBox(height: 8),
-                      OutlinedButton.icon(
-                        onPressed: _openGitHubTipsEditor,
-                        icon: Icon(Icons.open_in_new, size: 19),
-                        label: Text('GitHub এডিটর খুলুন'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
+      builder: (_) => _AuthorPublishHelperSheet(
+        onOpenGitHubEditor: _openGitHubTipsEditor,
+        onShowFeedback: _showSnack,
+      ),
     );
-
-    titleCtrl.dispose();
-    contentCtrl.dispose();
-    authorCtrl.dispose();
   }
 
   Future<void> _openNoteEditor({PersonalNote? existing}) async {
@@ -1161,6 +1001,381 @@ class _TipsScreenState extends State<TipsScreen>
                     ),
                   ],
                 ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AuthorPublishHelperSheet extends StatefulWidget {
+  final Future<bool> Function() onOpenGitHubEditor;
+  final void Function(String message, {bool isError}) onShowFeedback;
+
+  const _AuthorPublishHelperSheet({
+    required this.onOpenGitHubEditor,
+    required this.onShowFeedback,
+  });
+
+  @override
+  State<_AuthorPublishHelperSheet> createState() =>
+      _AuthorPublishHelperSheetState();
+}
+
+class _AuthorPublishHelperSheetState extends State<_AuthorPublishHelperSheet> {
+  static const String _defaultAuthor = 'সোরিয়াসিস সহায়িকা টিম';
+
+  late final String _todayIso;
+  late final String _generatedId;
+  late final TextEditingController _titleCtrl;
+  late final TextEditingController _bodyCtrl;
+  late final TextEditingController _authorCtrl;
+
+  String _selectedCategory = AppConstants.publicTipCategories.first;
+  String? _titleError;
+  String? _bodyError;
+  bool _copied = false;
+  String? _statusMessage;
+  bool _statusIsError = false;
+  bool _statusIsInfo = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _todayIso = BnFormat.dateIso(now);
+    final suffix =
+        (now.millisecondsSinceEpoch % 10000).toString().padLeft(4, '0');
+    _generatedId = 'manual-${_todayIso.replaceAll('-', '')}-$suffix';
+    _titleCtrl = TextEditingController();
+    _bodyCtrl = TextEditingController();
+    _authorCtrl = TextEditingController(text: _defaultAuthor);
+  }
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _bodyCtrl.dispose();
+    _authorCtrl.dispose();
+    super.dispose();
+  }
+
+  PublicTip _buildPreviewTip() {
+    final author = _authorCtrl.text.trim();
+    return PublicTip(
+      id: _generatedId,
+      category: _selectedCategory,
+      title: _titleCtrl.text.trim(),
+      content: _bodyCtrl.text.trim(),
+      author: author.isEmpty ? _defaultAuthor : author,
+      source: 'manual',
+      date: _todayIso,
+    );
+  }
+
+  void _onFieldChanged({bool clearTitle = false, bool clearBody = false}) {
+    setState(() {
+      if (clearTitle) _titleError = null;
+      if (clearBody) _bodyError = null;
+      _copied = false;
+      _statusMessage = null;
+      _statusIsError = false;
+      _statusIsInfo = false;
+    });
+  }
+
+  Future<void> _copyJson() async {
+    final titleEmpty = _titleCtrl.text.trim().isEmpty;
+    final bodyEmpty = _bodyCtrl.text.trim().isEmpty;
+    if (titleEmpty || bodyEmpty) {
+      setState(() {
+        _titleError = titleEmpty ? 'টিপসের শিরোনাম লিখুন।' : null;
+        _bodyError = bodyEmpty ? 'টিপসের বিস্তারিত লিখুন।' : null;
+        _copied = false;
+        _statusMessage = 'JSON কপি করার আগে শিরোনাম ও বিস্তারিত পূরণ করুন।';
+        _statusIsError = true;
+        _statusIsInfo = false;
+      });
+      return;
+    }
+
+    final jsonText = _buildPreviewTip().toFormattedJson();
+    try {
+      await Clipboard.setData(ClipboardData(text: jsonText));
+      if (!mounted) return;
+      const msg =
+          'ফরম্যাট করা JSON কপি হয়েছে। GitHub এডিটরে public/tips.json-এর tips তালিকায় পেস্ট করুন।';
+      setState(() {
+        _copied = true;
+        _statusMessage = msg;
+        _statusIsError = false;
+        _statusIsInfo = false;
+      });
+      widget.onShowFeedback(msg);
+    } catch (_) {
+      if (!mounted) return;
+      const errMsg = 'ক্লিপবোর্ডে JSON কপি করা যায়নি। আবার চেষ্টা করুন।';
+      setState(() {
+        _copied = false;
+        _statusMessage = errMsg;
+        _statusIsError = true;
+        _statusIsInfo = false;
+      });
+      widget.onShowFeedback(errMsg, isError: true);
+    }
+  }
+
+  Future<void> _openEditor() async {
+    final launched = await widget.onOpenGitHubEditor();
+    if (!mounted) return;
+    setState(() {
+      _statusMessage = launched
+          ? 'GitHub এডিটর খোলা হয়েছে—public/tips.json-এর tips তালিকায় কপি করা JSON পেস্ট করে কমিট করুন।'
+          : 'ব্রাউজার খোলা যায়নি—GitHub এডিট লিংক ক্লিপবোর্ডে কপি করা হয়েছে।';
+      _statusIsError = false;
+      _statusIsInfo = !launched;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final previewJson = _buildPreviewTip().toFormattedJson();
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          4,
+          16,
+          MediaQuery.of(context).viewInsets.bottom + 20,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: p.accentLight,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(
+                      Icons.edit_note_outlined,
+                      color: p.accentText,
+                      size: 22,
+                    ),
+                  ),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'লেখকের টিপস তৈরি ও প্রকাশ',
+                      style: TextStyle(
+                        fontSize: 17.5,
+                        fontWeight: FontWeight.w700,
+                        color: p.textPrimary,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'বন্ধ করুন',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: Icon(Icons.close, color: p.textSecondary),
+                  ),
+                ],
+              ),
+              SizedBox(height: 6),
+              Text(
+                'কোনো টোকেন বা পাসওয়ার্ড অ্যাপে সংরক্ষিত থাকে না। টিপস লিখে JSON কপি করুন, তারপর GitHub ওয়েব এডিটরে public/tips.json-এ যোগ করে কমিট করুন।',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: p.textSecondary,
+                  height: 1.4,
+                ),
+              ),
+              SizedBox(height: 12),
+              TextField(
+                controller: _titleCtrl,
+                textInputAction: TextInputAction.next,
+                onChanged: (_) => _onFieldChanged(clearTitle: true),
+                decoration: InputDecoration(
+                  labelText: 'টিপসের শিরোনাম *',
+                  hintText: 'যেমন: বর্ষায় ত্বকের ভাঁজ শুষ্ক রাখুন',
+                  errorText: _titleError,
+                ),
+              ),
+              SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                value: _selectedCategory,
+                decoration: InputDecoration(
+                  labelText: 'ক্যাটাগরি',
+                  prefixIcon: Icon(Icons.label_outline, color: p.primary),
+                ),
+                items: AppConstants.publicTipCategories
+                    .map((cat) => DropdownMenuItem(
+                          value: cat,
+                          child: Text(cat),
+                        ))
+                    .toList(),
+                onChanged: (val) {
+                  if (val != null) {
+                    _selectedCategory = val;
+                    _onFieldChanged();
+                  }
+                },
+              ),
+              SizedBox(height: 10),
+              TextField(
+                controller: _bodyCtrl,
+                minLines: 3,
+                maxLines: 6,
+                onChanged: (_) => _onFieldChanged(clearBody: true),
+                decoration: InputDecoration(
+                  labelText: 'টিপসের বিস্তারিত *',
+                  hintText: 'সাধারণ সচেতনতামূলক পরামর্শ লিখুন...',
+                  alignLabelWithHint: true,
+                  errorText: _bodyError,
+                ),
+              ),
+              SizedBox(height: 10),
+              TextField(
+                controller: _authorCtrl,
+                onChanged: (_) => _onFieldChanged(),
+                decoration: InputDecoration(
+                  labelText: 'লেখকের নাম',
+                  hintText: _defaultAuthor,
+                  prefixIcon: Icon(Icons.person_outline, color: p.primary),
+                ),
+              ),
+              SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'JSON প্রিভিউ (public/tips.json)',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: p.textSecondary,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: p.accentLight,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: p.accent.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Text(
+                      'লেখকের টিপস',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: p.accentText,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: 6),
+              Container(
+                constraints: BoxConstraints(maxHeight: 190),
+                padding: EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: p.primarySoft,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: p.border),
+                ),
+                child: SingleChildScrollView(
+                  child: SelectableText(
+                    previewJson,
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontFamilyFallback: const [AppTheme.fontFamily],
+                      fontSize: 11.5,
+                      color: p.textPrimary,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(height: 6),
+              Text(
+                'কপি করা অবজেক্টটি public/tips.json-এর "tips": [ ... ] তালিকায় কমা (,) দিয়ে যুক্ত করুন।',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: p.textMuted,
+                  height: 1.35,
+                ),
+              ),
+              if (_statusMessage != null) ...[
+                SizedBox(height: 10),
+                Container(
+                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: _statusIsError
+                        ? p.severityHighBg
+                        : (_statusIsInfo ? p.infoBg : p.severityLowBg),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: (_statusIsError
+                              ? p.danger
+                              : (_statusIsInfo ? p.info : p.severityLow))
+                          .withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        _statusIsError
+                            ? Icons.error_outline
+                            : (_statusIsInfo
+                                ? Icons.info_outline
+                                : Icons.check_circle_outline),
+                        size: 16,
+                        color: _statusIsError
+                            ? p.danger
+                            : (_statusIsInfo ? p.info : p.severityLow),
+                      ),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _statusMessage!,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: p.textPrimary,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              SizedBox(height: 12),
+              ElevatedButton.icon(
+                onPressed: _copyJson,
+                icon: Icon(
+                  _copied ? Icons.check_rounded : Icons.copy_outlined,
+                  size: 19,
+                ),
+                label: Text(_copied ? 'JSON কপি হয়েছে' : 'JSON কপি করুন'),
+              ),
+              SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _openEditor,
+                icon: Icon(Icons.open_in_new, size: 19),
+                label: Text('GitHub এডিটর খুলুন'),
               ),
             ],
           ),
