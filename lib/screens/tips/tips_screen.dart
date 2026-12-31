@@ -300,7 +300,7 @@ class _TipsScreenState extends State<TipsScreen>
                             'সরাসরি টিপস প্রকাশের জন্য এই বিল্ডে নিচের প্রয়োজনীয় FIREBASE_* কীগুলো পাওয়া যায়নি। GitHub Settings → Secrets and variables → Actions-এ যুক্ত করে নতুন Release APK বিল্ড করুন।',
                             'Required FIREBASE_* keys are missing in this build. Add them in GitHub Settings → Secrets and variables → Actions and rebuild.',
                           ),
-                    style: const TextStyle(fontSize: 13.5, height: 1.45),
+                    style: const TextStyle(fontSize: 13.5, height: 1.5),
                   ),
                   const SizedBox(height: 12),
                   Container(
@@ -403,7 +403,7 @@ class _TipsScreenState extends State<TipsScreen>
                     style: TextStyle(
                       fontSize: 12.5,
                       color: p.textSecondary,
-                      height: 1.4,
+                      height: 1.48,
                     ),
                   ),
                 ],
@@ -937,7 +937,7 @@ class _TipsScreenState extends State<TipsScreen>
         child: SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
             child: DisclaimerBanner(
               text: AppText.tipsDisclaimer(isEnglish: en),
             ),
@@ -1368,6 +1368,7 @@ class _TipsScreenState extends State<TipsScreen>
                       AppText.dateShort(parsedDate, isEnglish: en),
                       style: TextStyle(
                         fontSize: 11.5,
+                        fontWeight: FontWeight.w400,
                         color: p.textMuted,
                         height: 1.48,
                       ),
@@ -1417,6 +1418,7 @@ class _TipsScreenState extends State<TipsScreen>
               displayBody,
               style: TextStyle(
                 fontSize: 13.5,
+                fontWeight: FontWeight.w400,
                 color: p.textSecondary,
                 height: 1.52,
               ),
@@ -1658,6 +1660,7 @@ class _TipsScreenState extends State<TipsScreen>
                       note.content,
                       style: TextStyle(
                         fontSize: 13.5,
+                        fontWeight: FontWeight.w400,
                         color: p.textSecondary,
                         height: 1.52,
                       ),
@@ -1669,6 +1672,7 @@ class _TipsScreenState extends State<TipsScreen>
                           : 'হালনাগাদ: ${BnFormat.relativeDate(note.updatedAt)}, ${BnFormat.time12(note.updatedAt.hour, note.updatedAt.minute)}',
                       style: TextStyle(
                         fontSize: 11.5,
+                        fontWeight: FontWeight.w400,
                         color: p.textMuted,
                         height: 1.48,
                       ),
@@ -1966,8 +1970,8 @@ class _AuthorPublishHelperSheetState extends State<_AuthorPublishHelperSheet> {
                     style: TextStyle(
                       fontFamily: 'monospace',
                       fontFamilyFallback: const [
-                        AppTheme.fontFamily,
                         AppTheme.notoBengaliFontFamily,
+                        AppTheme.fontFamily,
                         'sans-serif',
                       ],
                       fontSize: 11.5,

@@ -324,27 +324,25 @@ extension AppPaletteContext on BuildContext {
 }
 
 class AppTheme {
-  /// Default Bengali primary font family (retained for PDF export & defaults).
+  /// Legacy Bengali font family retained for PDF export HarfBuzz shaping.
   static const String fontFamily = 'HindSiliguri';
   static const String notoBengaliFontFamily = 'NotoSansBengali';
   static const String englishFontFamily = 'Inter';
 
   static const List<String> bnFontFamilyFallback = [
-    notoBengaliFontFamily,
-    'Noto Sans Bengali',
+    fontFamily,
     englishFontFamily,
     'sans-serif',
   ];
 
   static const List<String> enFontFamilyFallback = [
-    fontFamily,
     notoBengaliFontFamily,
-    'Noto Sans Bengali',
+    fontFamily,
     'sans-serif',
   ];
 
   static String fontFamilyFor(String langCode) =>
-      langCode == 'en' ? englishFontFamily : fontFamily;
+      langCode == 'en' ? englishFontFamily : notoBengaliFontFamily;
 
   static List<String> fontFamilyFallbackFor(String langCode) =>
       langCode == 'en' ? enFontFamilyFallback : bnFontFamilyFallback;
@@ -601,6 +599,7 @@ class AppTheme {
           fontFamily: primaryFont,
           fontFamilyFallback: fallbackFonts,
           fontSize: 13.5,
+          fontWeight: FontWeight.w500,
           color: p.textPrimary,
         ),
         secondaryLabelStyle: TextStyle(
@@ -759,6 +758,7 @@ class AppTheme {
           fontFamily: primaryFont,
           fontFamilyFallback: fallbackFonts,
           fontSize: 15,
+          fontWeight: FontWeight.w400,
           color: p.textPrimary,
           height: 1.52,
         ),
@@ -766,6 +766,7 @@ class AppTheme {
           fontFamily: primaryFont,
           fontFamilyFallback: fallbackFonts,
           fontSize: 14,
+          fontWeight: FontWeight.w400,
           color: p.textSecondary,
           height: 1.5,
         ),
@@ -773,6 +774,7 @@ class AppTheme {
           fontFamily: primaryFont,
           fontFamilyFallback: fallbackFonts,
           fontSize: 12.5,
+          fontWeight: FontWeight.w400,
           color: p.textMuted,
           height: 1.48,
         ),
