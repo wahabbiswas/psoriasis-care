@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
-import '../utils/bengali_format.dart';
+import '../utils/app_strings.dart';
 
 class MetricSlider extends StatelessWidget {
   final String label;
@@ -24,11 +24,14 @@ class MetricSlider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final effectiveScore = invertColor ? (10 - value).toDouble() : value.toDouble();
+    final isEn = context.isEnglish;
+    final effectiveScore =
+        invertColor ? (10 - value).toDouble() : value.toDouble();
     final activeColor = p.forSeverity(effectiveScore);
+    final valueText = AppText.digits(value, isEnglish: isEn);
 
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: p.surface,
         borderRadius: BorderRadius.circular(14),
@@ -40,7 +43,7 @@ class MetricSlider extends StatelessWidget {
           Row(
             children: [
               Icon(icon, size: 20, color: activeColor),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -65,13 +68,14 @@ class MetricSlider extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                 decoration: BoxDecoration(
                   color: p.bgForSeverity(effectiveScore),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  '${BnFormat.digits(value)} / ১০',
+                  isEn ? '$valueText / 10' : '$valueText / ১০',
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
@@ -94,7 +98,7 @@ class MetricSlider extends StatelessWidget {
               min: 0,
               max: 10,
               divisions: 10,
-              label: BnFormat.digits(value),
+              label: valueText,
               onChanged: (v) => onChanged(v.round()),
             ),
           ),

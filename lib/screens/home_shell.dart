@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../utils/app_strings.dart';
 import 'dashboard_screen.dart';
 import 'medications/medication_list_screen.dart';
 import 'more/more_screen.dart';
@@ -48,31 +49,31 @@ class _HomeShellState extends State<HomeShell> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
         onDestinationSelected: _navigateToTab,
-        destinations: const [
+        destinations: [
           NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'হোম',
+            icon: const Icon(Icons.home_outlined),
+            selectedIcon: const Icon(Icons.home_rounded),
+            label: context.tr('হোম', 'Home'),
           ),
           NavigationDestination(
-            icon: Icon(Icons.monitor_heart_outlined),
-            selectedIcon: Icon(Icons.monitor_heart_rounded),
-            label: 'লক্ষণ',
+            icon: const Icon(Icons.monitor_heart_outlined),
+            selectedIcon: const Icon(Icons.monitor_heart_rounded),
+            label: context.tr('লক্ষণ', 'Symptoms'),
           ),
           NavigationDestination(
-            icon: Icon(Icons.photo_camera_outlined),
-            selectedIcon: Icon(Icons.photo_camera_rounded),
-            label: 'ছবি',
+            icon: const Icon(Icons.photo_camera_outlined),
+            selectedIcon: const Icon(Icons.photo_camera_rounded),
+            label: context.tr('ছবি', 'Photos'),
           ),
           NavigationDestination(
-            icon: Icon(Icons.medication_outlined),
-            selectedIcon: Icon(Icons.medication_rounded),
-            label: 'ওষুধ',
+            icon: const Icon(Icons.medication_outlined),
+            selectedIcon: const Icon(Icons.medication_rounded),
+            label: context.tr('ওষুধ', 'Meds'),
           ),
           NavigationDestination(
-            icon: Icon(Icons.grid_view_outlined),
-            selectedIcon: Icon(Icons.grid_view_rounded),
-            label: 'আরও',
+            icon: const Icon(Icons.grid_view_outlined),
+            selectedIcon: const Icon(Icons.grid_view_rounded),
+            label: context.tr('আরও', 'More'),
           ),
         ],
       ),

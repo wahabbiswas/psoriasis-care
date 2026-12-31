@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
-import '../utils/bengali_format.dart';
+import '../utils/app_strings.dart';
 
 class SeverityBadge extends StatelessWidget {
   final double score;
@@ -16,11 +16,13 @@ class SeverityBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final en = context.isEnglish;
     final fg = p.forSeverity(score);
     final bg = p.bgForSeverity(score);
+    final label = AppText.severityLabel(score, isEnglish: en);
     final text = showNumber
-        ? '${BnFormat.severityLabel(score)} (${BnFormat.decimal(score)})'
-        : BnFormat.severityLabel(score);
+        ? '$label (${AppText.decimal(score, isEnglish: en)})'
+        : label;
 
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),

@@ -6,7 +6,9 @@ import 'package:image_picker/image_picker.dart';
 import '../../models/progress_photo.dart';
 import '../../services/database_helper.dart';
 import '../../services/media_storage_service.dart';
+import '../../services/settings_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_strings.dart';
 import '../../utils/bengali_format.dart';
 import '../../utils/constants.dart';
 import '../../widgets/empty_state_card.dart';
@@ -55,6 +57,7 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
   }
 
   Future<void> _addPhotoFlow() async {
+    final isEn = SettingsService.instance.isEnglish;
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
       showDragHandle: true,
@@ -62,21 +65,24 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
         final p = ctx.palette;
         return SafeArea(
           child: Padding(
-            padding: EdgeInsets.fromLTRB(16, 4, 16, 16),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'অগ্রগতির ছবি যোগ করুন',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                  ctx.tr('অগ্রগতির ছবি যোগ করুন', 'Add Progress Photo'),
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-                SizedBox(height: 12),
+                const SizedBox(height: 12),
                 ListTile(
                   leading: CircleAvatar(
                     backgroundColor: p.primaryLight,
                     child: Icon(Icons.camera_alt_outlined, color: p.primaryDark),
                   ),
-                  title: Text('ক্যামেরা দিয়ে ছবি তুলুন'),
+                  title: Text(ctx.tr('ক্যামেরা দিয়ে ছবি তুলুন', 'Take a photo')),
                   onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
                 ),
                 ListTile(
@@ -84,7 +90,12 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
                     backgroundColor: p.infoBg,
                     child: Icon(Icons.photo_library_outlined, color: p.info),
                   ),
-                  title: Text('গ্যালারি থেকে নির্বাচন করুন'),
+                  title: Text(
+                    ctx.tr(
+                      'গ্যালারি থেকে নির্বাচন করুন',
+                      'Choose from gallery',
+                    ),
+                  ),
                   onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
                 ),
               ],
@@ -121,7 +132,11 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('ছবি নির্বাচন করা যায়নি। ক্যামেরা বা স্টোরেজ অনুমতি পরীক্ষা করুন।'),
+          content: Text(
+            isEn
+                ? 'Could not select photo. Please check camera/storage permission.'
+                : 'ছবি নির্বাচন করা যায়নি। ক্যামেরা বা স্টোরেজ অনুমতি পরীক্ষা করুন।',
+          ),
         ),
       );
     }
@@ -138,108 +153,124 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
       isScrollControlled: true,
       showDragHandle: true,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              16,
-              4,
-              16,
-              MediaQuery.of(ctx).viewInsets.bottom + 16,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'ছবির তথ্য সংরক্ষণ',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                  ),
-                  SizedBox(height: 12),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: Image.file(
-                      File(imagePath),
-                      height: 180,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
+        builder: (ctx, setModalState) {
+          final isEn = ctx.isEnglish;
+          return SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                4,
+                16,
+                MediaQuery.of(ctx).viewInsets.bottom + 16,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      ctx.tr('ছবির তথ্য সংরক্ষণ', 'Save Photo Details'),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                  SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          value: bodyArea,
-                          decoration: InputDecoration(labelText: 'শরীরের অংশ'),
-                          items: AppConstants.bodyAreas
-                              .map((a) => DropdownMenuItem(
-                                    value: a,
-                                    child: Text(a),
-                                  ))
-                              .toList(),
-                          onChanged: (v) {
-                            if (v != null) setModalState(() => bodyArea = v);
+                    const SizedBox(height: 12),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Image.file(
+                        File(imagePath),
+                        height: 180,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            value: bodyArea,
+                            decoration: InputDecoration(
+                              labelText: ctx.tr('শরীরের অংশ', 'Body area'),
+                            ),
+                            items: AppConstants.bodyAreas
+                                .map((a) => DropdownMenuItem(
+                                      value: a,
+                                      child: Text(
+                                        AppText.bodyAreaLabel(
+                                          a,
+                                          isEnglish: isEn,
+                                        ),
+                                      ),
+                                    ))
+                                .toList(),
+                            onChanged: (v) {
+                              if (v != null) setModalState(() => bodyArea = v);
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            final p = await showDatePicker(
+                              context: ctx,
+                              initialDate: date,
+                              firstDate: DateTime(2020),
+                              lastDate: DateTime.now(),
+                            );
+                            if (p != null) setModalState(() => date = p);
                           },
+                          icon: const Icon(Icons.calendar_today_outlined, size: 16),
+                          label: Text(AppText.dateShort(date, isEnglish: isEn)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    MetricSlider(
+                      label: ctx.tr('দাগের তীব্রতা', 'Plaque Severity'),
+                      icon: Icons.analytics_outlined,
+                      value: severity,
+                      onChanged: (v) => setModalState(() => severity = v),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: noteController,
+                      maxLines: 2,
+                      decoration: InputDecoration(
+                        labelText: ctx.tr('নোট (ঐচ্ছিক)', 'Note (optional)'),
+                        hintText: ctx.tr(
+                          'যেমন: মলম ব্যবহারের ৭ দিন পর...',
+                          'e.g., 7 days after starting ointment...',
                         ),
                       ),
-                      SizedBox(width: 10),
-                      OutlinedButton.icon(
-                        onPressed: () async {
-                          final p = await showDatePicker(
-                            context: ctx,
-                            initialDate: date,
-                            firstDate: DateTime(2020),
-                            lastDate: DateTime.now(),
+                    ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          Navigator.of(ctx).pop(
+                            ProgressPhoto(
+                              date: BnFormat.dateIso(date),
+                              imagePath: imagePath,
+                              bodyArea: bodyArea,
+                              severityScore: severity,
+                              note: noteController.text.trim(),
+                              createdAt: DateTime.now(),
+                            ),
                           );
-                          if (p != null) setModalState(() => date = p);
                         },
-                        icon: Icon(Icons.calendar_today_outlined, size: 16),
-                        label: Text(BnFormat.dateShort(date)),
+                        icon: const Icon(Icons.save_outlined),
+                        label: Text(ctx.tr('সংরক্ষণ করুন', 'Save')),
                       ),
-                    ],
-                  ),
-                  SizedBox(height: 12),
-                  MetricSlider(
-                    label: 'দাগের তীব্রতা',
-                    icon: Icons.analytics_outlined,
-                    value: severity,
-                    onChanged: (v) => setModalState(() => severity = v),
-                  ),
-                  SizedBox(height: 12),
-                  TextField(
-                    controller: noteController,
-                    maxLines: 2,
-                    decoration: InputDecoration(
-                      labelText: 'নোট (ঐচ্ছিক)',
-                      hintText: 'যেমন: মলম ব্যবহারের ৭ দিন পর...',
                     ),
-                  ),
-                  SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.of(ctx).pop(
-                          ProgressPhoto(
-                            date: BnFormat.dateIso(date),
-                            imagePath: imagePath,
-                            bodyArea: bodyArea,
-                            severityScore: severity,
-                            note: noteController.text.trim(),
-                            createdAt: DateTime.now(),
-                          ),
-                        );
-                      },
-                      icon: Icon(Icons.save_outlined),
-                      label: Text('সংরক্ষণ করুন'),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
     noteController.dispose();
@@ -268,56 +299,78 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
 
     showDialog<void>(
       context: context,
-      builder: (ctx) => Dialog(
-        insetPadding: EdgeInsets.all(14),
-        child: Padding(
-          padding: EdgeInsets.all(14),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'আগে ও পরের তুলনা',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
+      builder: (ctx) {
+        final isEn = ctx.isEnglish;
+        return Dialog(
+          insetPadding: const EdgeInsets.all(14),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        ctx.tr('আগে ও পরের তুলনা', 'Before & After'),
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.of(ctx).pop(),
-                    icon: Icon(Icons.close),
-                  ),
-                ],
-              ),
-              SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(child: _compareColumn(ctx.palette, 'আগে', before)),
-                  SizedBox(width: 10),
-                  Expanded(child: _compareColumn(ctx.palette, 'পরে', after)),
-                ],
-              ),
-            ],
+                    IconButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _compareColumn(
+                        ctx.palette,
+                        ctx.tr('আগে', 'Before'),
+                        before,
+                        isEn,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _compareColumn(
+                        ctx.palette,
+                        ctx.tr('পরে', 'After'),
+                        after,
+                        isEn,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
-  Widget _compareColumn(AppPalette p, String tag, ProgressPhoto photo) {
+  Widget _compareColumn(
+    AppPalette p,
+    String tag,
+    ProgressPhoto photo,
+    bool isEn,
+  ) {
     return Column(
       children: [
         Container(
-          padding: EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
           decoration: BoxDecoration(
             color: p.primaryLight,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Text(
-            '$tag • ${BnFormat.dateShort(BnFormat.parseIsoDate(photo.date))}',
+            '$tag • ${AppText.dateShort(BnFormat.parseIsoDate(photo.date), isEnglish: isEn)}',
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -325,7 +378,7 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
             ),
           ),
         ),
-        SizedBox(height: 6),
+        const SizedBox(height: 6),
         ClipRRect(
           borderRadius: BorderRadius.circular(12),
           child: AspectRatio(
@@ -338,9 +391,9 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
                   ),
           ),
         ),
-        SizedBox(height: 6),
+        const SizedBox(height: 6),
         Text(
-          photo.bodyArea,
+          AppText.bodyAreaLabel(photo.bodyArea, isEnglish: isEn),
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
@@ -349,7 +402,7 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        SizedBox(height: 3),
+        const SizedBox(height: 3),
         SeverityBadge(score: photo.severityScore.toDouble()),
       ],
     );
@@ -358,6 +411,7 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final isEn = context.isEnglish;
     final photos = _filteredPhotos;
     final usedAreas = <String>{
       'সব',
@@ -366,7 +420,7 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('ছবি অগ্রগতি জার্নাল'),
+        title: Text(context.tr('ছবি অগ্রগতি জার্নাল', 'Photo Progress Journal')),
         actions: [
           if (_allPhotos.length >= 2)
             TextButton.icon(
@@ -380,7 +434,11 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
                 _compareMode ? Icons.close : Icons.compare_outlined,
                 size: 18,
               ),
-              label: Text(_compareMode ? 'বাতিল' : 'তুলনা'),
+              label: Text(
+                _compareMode
+                    ? context.tr('বাতিল', 'Cancel')
+                    : context.tr('তুলনা', 'Compare'),
+              ),
             ),
         ],
       ),
@@ -388,24 +446,26 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
           ? (_selectedForCompare.length == 2
               ? FloatingActionButton.extended(
                   onPressed: _showCompareDialog,
-                  icon: Icon(Icons.compare_rounded),
-                  label: Text('২টি ছবি তুলনা করুন'),
+                  icon: const Icon(Icons.compare_rounded),
+                  label: Text(
+                    context.tr('২টি ছবি তুলনা করুন', 'Compare 2 Photos'),
+                  ),
                 )
               : null)
           : FloatingActionButton.extended(
               onPressed: _addPhotoFlow,
-              icon: Icon(Icons.add_a_photo_outlined),
-              label: Text('ছবি যোগ করুন'),
+              icon: const Icon(Icons.add_a_photo_outlined),
+              label: Text(context.tr('ছবি যোগ করুন', 'Add Photo')),
             ),
       body: _loading
           ? Center(child: CircularProgressIndicator(color: p.primary))
           : ListView(
-              padding: EdgeInsets.fromLTRB(16, 12, 16, 90),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
               children: [
                 if (_compareMode)
                   Container(
-                    margin: EdgeInsets.only(bottom: 12),
-                    padding: EdgeInsets.all(12),
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: p.primarySoft,
                       borderRadius: BorderRadius.circular(12),
@@ -414,7 +474,10 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
                       ),
                     ),
                     child: Text(
-                      'পাশাপাশি তুলনা করতে যেকোনো ২টি ছবি নির্বাচন করুন (${BnFormat.digits(_selectedForCompare.length)}/২ নির্বাচিত)।',
+                      context.tr(
+                        'পাশাপাশি তুলনা করতে যেকোনো ২টি ছবি নির্বাচন করুন (${AppText.digits(_selectedForCompare.length, isEnglish: false)}/২ নির্বাচিত)।',
+                        'Select any 2 photos to compare side by side (${_selectedForCompare.length}/2 selected).',
+                      ),
                       style: TextStyle(
                         color: p.primaryDark,
                         fontWeight: FontWeight.w500,
@@ -427,9 +490,11 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
                     child: Row(
                       children: usedAreas.map((area) {
                         return Padding(
-                          padding: EdgeInsets.only(right: 6),
+                          padding: const EdgeInsets.only(right: 6),
                           child: ChoiceChip(
-                            label: Text(area),
+                            label: Text(
+                              AppText.bodyAreaLabel(area, isEnglish: isEn),
+                            ),
                             selected: _selectedArea == area,
                             onSelected: (_) =>
                                 setState(() => _selectedArea = area),
@@ -438,22 +503,29 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
                       }).toList(),
                     ),
                   ),
-                  SizedBox(height: 12),
+                  const SizedBox(height: 12),
                 ],
                 if (photos.isEmpty)
                   EmptyStateCard(
                     icon: Icons.photo_camera_outlined,
-                    title: 'এখনো কোনো ছবি সংরক্ষিত নেই',
-                    subtitle:
-                        'একই আলোয় ও দূরত্ব থেকে ত্বকের ছবি তুলে রাখুন। সব ছবি সম্পূর্ণ গোপনীয়ভাবে শুধু আপনার ফোনেই থাকবে।',
-                    actionLabel: 'প্রথম ছবি যোগ করুন',
+                    title: context.tr(
+                      'এখনো কোনো ছবি সংরক্ষিত নেই',
+                      'No photos saved yet',
+                    ),
+                    subtitle: context.tr(
+                      'একই আলোয় ও দূরত্ব থেকে ত্বকের ছবি তুলে রাখুন। সব ছবি সম্পূর্ণ গোপনীয়ভাবে শুধু আপনার ফোনেই থাকবে।',
+                      'Take photos in consistent lighting and distance. All photos remain private on your device.',
+                    ),
+                    actionLabel:
+                        context.tr('প্রথম ছবি যোগ করুন', 'Add first photo'),
                     onAction: _addPhotoFlow,
                   )
                 else
                   GridView.builder(
                     shrinkWrap: true,
-                    physics: NeverScrollableScrollPhysics(),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 2,
                       crossAxisSpacing: 10,
                       mainAxisSpacing: 10,
@@ -464,7 +536,7 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
                       final photo = photos[index];
                       final isSelected =
                           _selectedForCompare.any((ph) => ph.id == photo.id);
-                      return _buildPhotoCard(p, photo, isSelected);
+                      return _buildPhotoCard(p, photo, isSelected, isEn);
                     },
                   ),
               ],
@@ -472,7 +544,12 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
     );
   }
 
-  Widget _buildPhotoCard(AppPalette p, ProgressPhoto photo, bool isSelected) {
+  Widget _buildPhotoCard(
+    AppPalette p,
+    ProgressPhoto photo,
+    bool isSelected,
+    bool isEn,
+  ) {
     return GestureDetector(
       onTap: () async {
         if (_compareMode) {
@@ -527,14 +604,18 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
                     left: 8,
                     bottom: 8,
                     child: Container(
-                      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.66),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
-                        BnFormat.dateShort(BnFormat.parseIsoDate(photo.date)),
-                        style: TextStyle(
+                        AppText.dateShort(
+                          BnFormat.parseIsoDate(photo.date),
+                          isEnglish: isEn,
+                        ),
+                        style: const TextStyle(
                           color: Colors.white,
                           fontSize: 11.5,
                           fontWeight: FontWeight.w500,
@@ -546,12 +627,12 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
               ),
             ),
             Padding(
-              padding: EdgeInsets.fromLTRB(10, 8, 10, 8),
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    photo.bodyArea,
+                    AppText.bodyAreaLabel(photo.bodyArea, isEnglish: isEn),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -560,7 +641,7 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
                       color: p.textPrimary,
                     ),
                   ),
-                  SizedBox(height: 3),
+                  const SizedBox(height: 3),
                   Row(
                     children: [
                       Container(
@@ -571,9 +652,11 @@ class _PhotoJournalScreenState extends State<PhotoJournalScreen> {
                           shape: BoxShape.circle,
                         ),
                       ),
-                      SizedBox(width: 5),
+                      const SizedBox(width: 5),
                       Text(
-                        'তীব্রতা ${BnFormat.digits(photo.severityScore)}/১০',
+                        isEn
+                            ? 'Severity ${photo.severityScore}/10'
+                            : 'তীব্রতা ${AppText.digits(photo.severityScore, isEnglish: false)}/১০',
                         style: TextStyle(
                           fontSize: 12,
                           color: p.textSecondary,

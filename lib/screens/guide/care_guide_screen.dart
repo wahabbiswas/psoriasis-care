@@ -1,11 +1,83 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import '../../utils/app_strings.dart';
 import '../../utils/constants.dart';
 import '../../widgets/disclaimer_banner.dart';
 
 class CareGuideScreen extends StatelessWidget {
   const CareGuideScreen({super.key});
+
+  static const List<CareGuideSection> _enSections = [
+    CareGuideSection(
+      title: 'What is Psoriasis?',
+      subtitle: 'Quick overview and core facts',
+      iconKey: 'info',
+      points: [
+        'Psoriasis is a chronic autoimmune skin condition in which skin cells build up faster than normal.',
+        'It is not contagious. Living together, sharing meals, or touching does not spread it.',
+        'With consistent medical care, regular moisturizing, and trigger tracking, many people stay comfortable for long stretches.',
+      ],
+    ),
+    CareGuideSection(
+      title: 'Daily Skin Care',
+      subtitle: 'Moisture retention and bathing habits',
+      iconKey: 'spa',
+      points: [
+        'Apply a thick, fragrance-free moisturizer (e.g., petroleum jelly or ceramide cream) at least 2–3 times daily.',
+        'Use lukewarm or normal-temperature water instead of very hot showers.',
+        'Choose gentle moisturizing cleansers rather than harsh antiseptic or heavily scented soaps.',
+        'Pat skin dry softly with a towel instead of rubbing.',
+        'Avoid forcefully combing or picking scalp scales; use medicated shampoo prescribed by your doctor.',
+      ],
+    ),
+    CareGuideSection(
+      title: 'Weather & Daily Living',
+      subtitle: 'Seasonal tips for dry and humid days',
+      iconKey: 'wb_sunny',
+      points: [
+        'Dry winter air often triggers flare-ups — moisturize more frequently during colder months.',
+        'In hot and humid weather, sweat can worsen itching; wear loose cotton clothes and gently dry off when sweaty.',
+        'Use soft cotton bedding to minimize friction and irritation.',
+        'Ask your dermatologist about suitable sunscreen or sun protection when going outdoors.',
+      ],
+    ),
+    CareGuideSection(
+      title: 'Diet & Stress Management',
+      subtitle: 'Everyday habits that support calmer skin',
+      iconKey: 'self_improvement',
+      points: [
+        'Log suspected foods in the Trigger Diary — triggers vary widely from person to person.',
+        'Include fresh vegetables, seasonal fruits, omega-3-rich fish, and plenty of water.',
+        'Stress is a major trigger — make time for deep breathing, walking, prayer, or quiet rest.',
+        'Avoid smoking and alcohol, as they can worsen flares and reduce treatment response.',
+      ],
+    ),
+    CareGuideSection(
+      title: 'Myths vs Facts',
+      subtitle: 'Stay informed, stay safe',
+      iconKey: 'fact_check',
+      points: [
+        'Myth: Psoriasis is contagious. Fact: It never spreads from person to person.',
+        'Myth: It is caused by poor hygiene. Fact: It is driven by immune system activity.',
+        'Myth: Unknown steroid creams cure it permanently. Fact: Unsupervised steroids can damage skin and cause severe rebounds.',
+        'Myth: You can stop medication abruptly once clear. Fact: Always adjust treatment with your doctor.',
+      ],
+    ),
+    CareGuideSection(
+      title: 'When to See a Doctor Promptly',
+      subtitle: 'Warning signs not to ignore',
+      iconKey: 'warning',
+      isWarning: true,
+      points: [
+        'Sudden widespread redness, pustules, fever, or chills.',
+        'Pus, spreading warmth, swelling, or severe pain in plaques (signs of infection).',
+        'Joint pain, swelling, or morning stiffness in hands or feet (possible psoriatic arthritis).',
+        'Eye redness, pain, or blurred vision.',
+        'No improvement on current treatment or worsening low mood/anxiety.',
+      ],
+    ),
+  ];
 
   IconData _iconForKey(String key) {
     switch (key) {
@@ -27,13 +99,18 @@ class CareGuideScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final sections =
+        context.isEnglish ? _enSections : AppConstants.careGuideSections;
+
     return Scaffold(
-      appBar: AppBar(title: Text('সোরিয়াসিস যত্ন নির্দেশিকা')),
+      appBar: AppBar(
+        title: Text(context.tr('সোরিয়াসিস যত্ন নির্দেশিকা', 'Psoriasis Care Guide')),
+      ),
       body: ListView(
-        padding: EdgeInsets.fromLTRB(16, 12, 16, 28),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: [
           Container(
-            padding: EdgeInsets.all(16),
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: [p.heroStart, p.heroEnd],
@@ -46,16 +123,22 @@ class CareGuideScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'সচেতন পরিচর্যায় সুস্থ থাকুন',
-                  style: TextStyle(
+                  context.tr(
+                    'সচেতন পরিচর্যায় সুস্থ থাকুন',
+                    'Stay comfortable with daily care',
+                  ),
+                  style: const TextStyle(
                     fontSize: 19,
                     fontWeight: FontWeight.w700,
                     color: Colors.white,
                   ),
                 ),
-                SizedBox(height: 4),
+                const SizedBox(height: 4),
                 Text(
-                  'বাংলাদেশের আবহাওয়া ও দৈনন্দিন জীবনযাপনের উপযোগী অফলাইন নির্দেশিকা।',
+                  context.tr(
+                    'বাংলাদেশের আবহাওয়া ও দৈনন্দিন জীবনযাপনের উপযোগী অফলাইন নির্দেশিকা।',
+                    'Practical offline care guidance tailored for everyday routines and changing weather.',
+                  ),
                   style: TextStyle(
                     fontSize: 13.5,
                     color: p.heroSubtext,
@@ -65,15 +148,15 @@ class CareGuideScreen extends StatelessWidget {
               ],
             ),
           ),
-          SizedBox(height: 14),
-          ...AppConstants.careGuideSections.asMap().entries.map((entry) {
+          const SizedBox(height: 14),
+          ...sections.asMap().entries.map((entry) {
             final idx = entry.key;
             final section = entry.value;
             final accent = section.isWarning ? p.danger : p.primary;
             final bg = section.isWarning ? p.severityHighBg : p.primaryLight;
 
             return Padding(
-              padding: EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.only(bottom: 10),
               child: Card(
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
@@ -119,16 +202,16 @@ class CareGuideScreen extends StatelessWidget {
                         color: p.textSecondary,
                       ),
                     ),
-                    childrenPadding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                     children: section.points
                         .map(
                           (pt) => Padding(
-                            padding: EdgeInsets.only(top: 8),
+                            padding: const EdgeInsets.only(top: 8),
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Container(
-                                  margin: EdgeInsets.only(top: 7),
+                                  margin: const EdgeInsets.only(top: 7),
                                   width: 6,
                                   height: 6,
                                   decoration: BoxDecoration(
@@ -136,7 +219,7 @@ class CareGuideScreen extends StatelessWidget {
                                     shape: BoxShape.circle,
                                   ),
                                 ),
-                                SizedBox(width: 10),
+                                const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
                                     pt,
@@ -157,7 +240,7 @@ class CareGuideScreen extends StatelessWidget {
               ),
             );
           }),
-          SizedBox(height: 8),
+          const SizedBox(height: 8),
           const DisclaimerBanner(),
         ],
       ),

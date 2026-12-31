@@ -12,6 +12,7 @@ import '../../services/database_helper.dart';
 import '../../services/pdf_export_service.dart';
 import '../../services/settings_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_strings.dart';
 import '../../utils/bengali_format.dart';
 import '../../widgets/disclaimer_banner.dart';
 
@@ -88,6 +89,7 @@ class _PdfExportScreenState extends State<PdfExportScreen> {
   }
 
   Future<void> _previewAndPrint() async {
+    final isEn = SettingsService.instance.isEnglish;
     setState(() => _generating = true);
     try {
       final req = await _buildRequest();
@@ -100,7 +102,13 @@ class _PdfExportScreenState extends State<PdfExportScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('পিডিএফ তৈরিতে সমস্যা হয়েছে। আবার চেষ্টা করুন।')),
+        SnackBar(
+          content: Text(
+            isEn
+                ? 'Could not generate PDF. Please try again.'
+                : 'পিডিএফ তৈরিতে সমস্যা হয়েছে। আবার চেষ্টা করুন।',
+          ),
+        ),
       );
     } finally {
       if (mounted) setState(() => _generating = false);
@@ -108,6 +116,7 @@ class _PdfExportScreenState extends State<PdfExportScreen> {
   }
 
   Future<void> _sharePdf() async {
+    final isEn = SettingsService.instance.isEnglish;
     setState(() => _generating = true);
     try {
       final req = await _buildRequest();
@@ -122,12 +131,20 @@ class _PdfExportScreenState extends State<PdfExportScreen> {
       if (!mounted) return;
       await Share.shareXFiles(
         [XFile(file.path)],
-        text: 'সোরিয়াসিস সহায়িকা — ব্যক্তিগত স্বাস্থ্য রিপোর্ট (PDF)',
+        text: isEn
+            ? 'Psoriasis Care — Personal Health Report (PDF)'
+            : 'সোরিয়াসিস সহায়িকা — ব্যক্তিগত স্বাস্থ্য রিপোর্ট (PDF)',
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('পিডিএফ শেয়ার করা যায়নি। আবার চেষ্টা করুন।')),
+        SnackBar(
+          content: Text(
+            isEn
+                ? 'Could not share PDF. Please try again.'
+                : 'পিডিএফ শেয়ার করা যায়নি। আবার চেষ্টা করুন।',
+          ),
+        ),
       );
     } finally {
       if (mounted) setState(() => _generating = false);
@@ -137,20 +154,30 @@ class _PdfExportScreenState extends State<PdfExportScreen> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final ranges = <int, String>{
-      7: 'গত ৭ দিন',
-      30: 'গত ৩০ দিন',
-      90: 'গত ৩ মাস',
-      0: 'সব তথ্য',
-    };
+    final isEn = context.isEnglish;
+    final ranges = isEn
+        ? const <int, String>{
+            7: 'Last 7 days',
+            30: 'Last 30 days',
+            90: 'Last 3 months',
+            0: 'All data',
+          }
+        : const <int, String>{
+            7: 'গত ৭ দিন',
+            30: 'গত ৩০ দিন',
+            90: 'গত ৩ মাস',
+            0: 'সব তথ্য',
+          };
 
     return Scaffold(
-      appBar: AppBar(title: Text('পিডিএফ রিপোর্ট এক্সপোর্ট')),
+      appBar: AppBar(
+        title: Text(context.tr('পিডিএফ রিপোর্ট এক্সপোর্ট', 'Export PDF Report')),
+      ),
       body: ListView(
-        padding: EdgeInsets.fromLTRB(16, 12, 16, 32),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
           Container(
-            padding: EdgeInsets.all(16),
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: p.primarySoft,
               borderRadius: BorderRadius.circular(16),
@@ -161,22 +188,28 @@ class _PdfExportScreenState extends State<PdfExportScreen> {
             child: Row(
               children: [
                 Icon(Icons.picture_as_pdf_rounded, color: p.primary, size: 36),
-                SizedBox(width: 12),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'বাংলায় চিকিৎসকের উপযোগী রিপোর্ট',
+                        context.tr(
+                          'বাংলায় চিকিৎসকের উপযোগী রিপোর্ট',
+                          'Doctor-ready Bengali PDF report',
+                        ),
                         style: TextStyle(
                           fontSize: 15.5,
                           fontWeight: FontWeight.w700,
                           color: p.primaryDark,
                         ),
                       ),
-                      SizedBox(height: 2),
+                      const SizedBox(height: 2),
                       Text(
-                        'সঠিক বাংলা যুক্তাক্ষরসহ চার্ট, লক্ষণের সারণি, ট্রিগার, ওষুধ ও ছবি যুক্ত হয়ে A4 পিডিএফ তৈরি হবে।',
+                        context.tr(
+                          'সঠিক বাংলা যুক্তাক্ষরসহ চার্ট, লক্ষণের সারণি, ট্রিগার, ওষুধ ও ছবি যুক্ত হয়ে A4 পিডিএফ তৈরি হবে।',
+                          'Generates an A4 Bengali PDF with symptom charts, tables, triggers, medications, and photos.',
+                        ),
                         style: TextStyle(
                           fontSize: 12.5,
                           color: p.textSecondary,
@@ -189,12 +222,12 @@ class _PdfExportScreenState extends State<PdfExportScreen> {
               ],
             ),
           ),
-          SizedBox(height: 18),
+          const SizedBox(height: 18),
           Text(
-            'সময়কাল নির্বাচন করুন',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            context.tr('সময়কাল নির্বাচন করুন', 'Select date range'),
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
           ),
-          SizedBox(height: 8),
+          const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -206,43 +239,63 @@ class _PdfExportScreenState extends State<PdfExportScreen> {
               );
             }).toList(),
           ),
-          SizedBox(height: 18),
+          const SizedBox(height: 18),
           TextField(
             controller: _patientController,
             decoration: InputDecoration(
-              labelText: 'রোগীর নাম (ঐচ্ছিক)',
-              prefixIcon: Icon(Icons.person_outline),
+              labelText: context.tr(
+                'রোগীর নাম (ঐচ্ছিক)',
+                'Patient name (optional)',
+              ),
+              prefixIcon: const Icon(Icons.person_outline),
             ),
           ),
-          SizedBox(height: 12),
+          const SizedBox(height: 12),
           TextField(
             controller: _doctorController,
             decoration: InputDecoration(
-              labelText: 'চিকিৎসকের নাম (ঐচ্ছিক)',
-              prefixIcon: Icon(Icons.medical_services_outlined),
+              labelText: context.tr(
+                'চিকিৎসকের নাম (ঐচ্ছিক)',
+                'Doctor name (optional)',
+              ),
+              prefixIcon: const Icon(Icons.medical_services_outlined),
             ),
           ),
-          SizedBox(height: 16),
+          const SizedBox(height: 16),
           Card(
             child: Column(
               children: [
                 SwitchListTile(
-                  title: Text('অগ্রগতির ছবি যুক্ত করুন'),
-                  subtitle: Text('সর্বোচ্চ ১২টি ছবি গ্রিড আকারে যুক্ত হবে'),
+                  title: Text(
+                    context.tr('অগ্রগতির ছবি যুক্ত করুন', 'Include progress photos'),
+                  ),
+                  subtitle: Text(
+                    context.tr(
+                      'সর্বোচ্চ ১২টি ছবি গ্রিড আকারে যুক্ত হবে',
+                      'Up to 12 photos arranged in a grid',
+                    ),
+                  ),
                   value: _includePhotos,
                   onChanged: (v) => setState(() => _includePhotos = v),
                 ),
-                Divider(height: 1),
+                const Divider(height: 1),
                 SwitchListTile(
-                  title: Text('প্রেসক্রিপশন যুক্ত করুন'),
-                  subtitle: Text('সর্বোচ্চ ৮টি প্রেসক্রিপশন যুক্ত হবে'),
+                  title: Text(
+                    context.tr('প্রেসক্রিপশন যুক্ত করুন', 'Include prescriptions'),
+                  ),
+                  subtitle: Text(
+                    context.tr(
+                      'সর্বোচ্চ ৮টি প্রেসক্রিপশন যুক্ত হবে',
+                      'Up to 8 prescription images',
+                    ),
+                  ),
                   value: _includePrescriptions,
                   onChanged: (v) => setState(() => _includePrescriptions = v),
                 ),
               ],
             ),
           ),
-          SizedBox(height: 22),
+          const SizedBox(height: 22),
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
@@ -256,24 +309,32 @@ class _PdfExportScreenState extends State<PdfExportScreen> {
                         color: p.onPrimary,
                       ),
                     )
-                  : Icon(Icons.visibility_outlined),
+                  : const Icon(Icons.visibility_outlined),
               label: Text(
                 _generating
-                    ? 'পিডিএফ তৈরি হচ্ছে...'
-                    : 'পিডিএফ দেখুন ও প্রিন্ট / সেভ করুন',
+                    ? context.tr('পিডিএফ তৈরি হচ্ছে...', 'Generating PDF...')
+                    : context.tr(
+                        'পিডিএফ দেখুন ও প্রিন্ট / সেভ করুন',
+                        'Preview & Print / Save PDF',
+                      ),
               ),
             ),
           ),
-          SizedBox(height: 10),
+          const SizedBox(height: 10),
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
               onPressed: _generating ? null : _sharePdf,
-              icon: Icon(Icons.share_outlined),
-              label: Text('সরাসরি শেয়ার করুন (WhatsApp / Email)'),
+              icon: const Icon(Icons.share_outlined),
+              label: Text(
+                context.tr(
+                  'সরাসরি শেয়ার করুন (WhatsApp / Email)',
+                  'Share directly (WhatsApp / Email)',
+                ),
+              ),
             ),
           ),
-          SizedBox(height: 18),
+          const SizedBox(height: 18),
           const DisclaimerBanner(),
         ],
       ),

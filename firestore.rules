@@ -35,6 +35,10 @@ service cloud.firestore {
         data.category is string &&
         data.category.size() > 0 &&
         data.category.size() <= 80 &&
+        (!('title_bn' in data) || (data.title_bn is string && data.title_bn.size() <= 200)) &&
+        (!('body_bn' in data) || (data.body_bn is string && data.body_bn.size() <= 4000)) &&
+        (!('title_en' in data) || (data.title_en is string && data.title_en.size() <= 200)) &&
+        (!('body_en' in data) || (data.body_en is string && data.body_en.size() <= 4000)) &&
         (!('author' in data) || (data.author is string && data.author.size() <= 120)) &&
         (!('source' in data) || data.source in ['manual', 'auto', 'author']) &&
         (!('date' in data) || (data.date is string && data.date.size() <= 40));

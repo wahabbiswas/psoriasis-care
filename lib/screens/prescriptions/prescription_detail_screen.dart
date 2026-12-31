@@ -6,6 +6,7 @@ import '../../models/prescription.dart';
 import '../../services/database_helper.dart';
 import '../../services/media_storage_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_strings.dart';
 import '../../utils/bengali_format.dart';
 
 class PrescriptionDetailScreen extends StatefulWidget {
@@ -56,51 +57,73 @@ class _PrescriptionDetailScreenState extends State<PrescriptionDetailScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'প্রেসক্রিপশন তথ্য সম্পাদনা',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                    ctx.tr(
+                      'প্রেসক্রিপশন তথ্য সম্পাদনা',
+                      'Edit Prescription Details',
+                    ),
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                  SizedBox(height: 12),
+                  const SizedBox(height: 12),
                   TextField(
                     controller: titleCtrl,
-                    decoration: InputDecoration(labelText: 'শিরোনাম *'),
+                    decoration: InputDecoration(
+                      labelText: ctx.tr('শিরোনাম *', 'Title *'),
+                    ),
                   ),
-                  SizedBox(height: 10),
+                  const SizedBox(height: 10),
                   TextField(
                     controller: doctorCtrl,
-                    decoration: InputDecoration(labelText: 'চিকিৎসকের নাম *'),
+                    decoration: InputDecoration(
+                      labelText: ctx.tr('চিকিৎসকের নাম *', 'Doctor name *'),
+                    ),
                   ),
-                  SizedBox(height: 10),
+                  const SizedBox(height: 10),
                   TextField(
                     controller: hospitalCtrl,
-                    decoration:
-                        InputDecoration(labelText: 'হাসপাতাল / চেম্বার'),
+                    decoration: InputDecoration(
+                      labelText: ctx.tr(
+                        'হাসপাতাল / চেম্বার',
+                        'Hospital / Clinic',
+                      ),
+                    ),
                   ),
-                  SizedBox(height: 10),
+                  const SizedBox(height: 10),
                   OutlinedButton.icon(
                     onPressed: () async {
                       final p = await showDatePicker(
                         context: ctx,
                         initialDate: nextVisit ??
-                            DateTime.now().add(Duration(days: 30)),
+                            DateTime.now().add(const Duration(days: 30)),
                         firstDate: DateTime(2020),
                         lastDate: DateTime(2035),
                       );
                       if (p != null) setModal(() => nextVisit = p);
                     },
-                    icon: Icon(Icons.event_available_outlined, size: 17),
+                    icon: const Icon(Icons.event_available_outlined, size: 17),
                     label: Text(
                       nextVisit == null
-                          ? 'পরবর্তী ভিজিট তারিখ নির্ধারণ'
-                          : 'পরবর্তী ভিজিট: ${BnFormat.dateFull(nextVisit!)}',
+                          ? ctx.tr(
+                              'পরবর্তী ভিজিট তারিখ নির্ধারণ',
+                              'Set next visit date',
+                            )
+                          : ctx.tr(
+                              'পরবর্তী ভিজিট: ${AppText.dateFull(nextVisit!, isEnglish: false)}',
+                              'Next visit: ${AppText.dateFull(nextVisit!, isEnglish: true)}',
+                            ),
                     ),
                   ),
-                  SizedBox(height: 10),
+                  const SizedBox(height: 10),
                   TextField(
                     controller: notesCtrl,
                     maxLines: 2,
-                    decoration: InputDecoration(labelText: 'নোট'),
+                    decoration: InputDecoration(
+                      labelText: ctx.tr('নোট', 'Notes'),
+                    ),
                   ),
-                  SizedBox(height: 14),
+                  const SizedBox(height: 14),
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
@@ -122,7 +145,7 @@ class _PrescriptionDetailScreenState extends State<PrescriptionDetailScreen> {
                           ),
                         );
                       },
-                      child: Text('আপডেট করুন'),
+                      child: Text(ctx.tr('আপডেট করুন', 'Update')),
                     ),
                   ),
                 ],
@@ -151,16 +174,26 @@ class _PrescriptionDetailScreenState extends State<PrescriptionDetailScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('প্রেসক্রিপশন মুছে ফেলবেন?'),
-        content: Text('"${_rx.title}" স্থায়ীভাবে মুছে যাবে।'),
+        title: Text(
+          ctx.tr('প্রেসক্রিপশন মুছে ফেলবেন?', 'Delete prescription?'),
+        ),
+        content: Text(
+          ctx.tr(
+            '"${_rx.title}" স্থায়ীভাবে মুছে যাবে।',
+            '"${_rx.title}" will be permanently deleted.',
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text('বাতিল'),
+            child: Text(ctx.tr('বাতিল', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('মুছে ফেলুন', style: TextStyle(color: p.danger)),
+            child: Text(
+              ctx.tr('মুছে ফেলুন', 'Delete'),
+              style: TextStyle(color: p.danger),
+            ),
           ),
         ],
       ),
@@ -186,12 +219,12 @@ class _PrescriptionDetailScreenState extends State<PrescriptionDetailScreen> {
           title: Text(_rx.title),
           actions: [
             IconButton(
-              tooltip: 'সম্পাদনা',
+              tooltip: context.tr('সম্পাদনা', 'Edit'),
               onPressed: _edit,
-              icon: Icon(Icons.edit_outlined),
+              icon: const Icon(Icons.edit_outlined),
             ),
             IconButton(
-              tooltip: 'মুছে ফেলুন',
+              tooltip: context.tr('মুছে ফেলুন', 'Delete'),
               onPressed: _delete,
               icon: Icon(Icons.delete_outline, color: p.danger),
             ),
@@ -214,15 +247,18 @@ class _PrescriptionDetailScreenState extends State<PrescriptionDetailScreen> {
                       )
                     : Center(
                         child: Text(
-                          'প্রেসক্রিপশনের ছবি পাওয়া যায়নি',
-                          style: TextStyle(color: Colors.white70),
+                          context.tr(
+                            'প্রেসক্রিপশনের ছবি পাওয়া যায়নি',
+                            'Prescription image not found',
+                          ),
+                          style: const TextStyle(color: Colors.white70),
                         ),
                       ),
               ),
             ),
             Container(
               width: double.infinity,
-              padding: EdgeInsets.fromLTRB(18, 14, 18, 20),
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 20),
               decoration: BoxDecoration(
                 color: p.surface,
                 border: Border(top: BorderSide(color: p.border)),
@@ -243,14 +279,20 @@ class _PrescriptionDetailScreenState extends State<PrescriptionDetailScreen> {
                       _rx.hospitalName,
                       style: TextStyle(color: p.textSecondary),
                     ),
-                  SizedBox(height: 6),
+                  const SizedBox(height: 6),
                   Text(
-                    'ভিজিটের তারিখ: ${BnFormat.dateFull(BnFormat.parseIsoDate(_rx.visitDate))}',
+                    context.tr(
+                      'ভিজিটের তারিখ: ${AppText.dateFull(BnFormat.parseIsoDate(_rx.visitDate), isEnglish: false)}',
+                      'Visit date: ${AppText.dateFull(BnFormat.parseIsoDate(_rx.visitDate), isEnglish: true)}',
+                    ),
                     style: TextStyle(fontSize: 13.5, color: p.textPrimary),
                   ),
                   if (_rx.nextVisitDate != null)
                     Text(
-                      'পরবর্তী ভিজিট: ${BnFormat.dateFull(BnFormat.parseIsoDate(_rx.nextVisitDate!))}',
+                      context.tr(
+                        'পরবর্তী ভিজিট: ${AppText.dateFull(BnFormat.parseIsoDate(_rx.nextVisitDate!), isEnglish: false)}',
+                        'Next visit: ${AppText.dateFull(BnFormat.parseIsoDate(_rx.nextVisitDate!), isEnglish: true)}',
+                      ),
                       style: TextStyle(
                         fontSize: 13.5,
                         color: p.accent,
@@ -258,7 +300,7 @@ class _PrescriptionDetailScreenState extends State<PrescriptionDetailScreen> {
                       ),
                     ),
                   if (_rx.notes.trim().isNotEmpty) ...[
-                    SizedBox(height: 6),
+                    const SizedBox(height: 6),
                     Text(
                       _rx.notes,
                       style: TextStyle(

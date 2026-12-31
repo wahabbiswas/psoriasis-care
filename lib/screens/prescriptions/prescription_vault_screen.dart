@@ -6,7 +6,9 @@ import 'package:image_picker/image_picker.dart';
 import '../../models/prescription.dart';
 import '../../services/database_helper.dart';
 import '../../services/media_storage_service.dart';
+import '../../services/settings_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_strings.dart';
 import '../../utils/bengali_format.dart';
 import '../../widgets/empty_state_card.dart';
 import 'prescription_detail_screen.dart';
@@ -59,6 +61,7 @@ class _PrescriptionVaultScreenState extends State<PrescriptionVaultScreen> {
   }
 
   Future<void> _addPrescription() async {
+    final isEn = SettingsService.instance.isEnglish;
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
       showDragHandle: true,
@@ -66,21 +69,24 @@ class _PrescriptionVaultScreenState extends State<PrescriptionVaultScreen> {
         final p = ctx.palette;
         return SafeArea(
           child: Padding(
-            padding: EdgeInsets.fromLTRB(16, 4, 16, 16),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'নতুন প্রেসক্রিপশন সংরক্ষণ',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                  ctx.tr('নতুন প্রেসক্রিপশন সংরক্ষণ', 'Save New Prescription'),
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-                SizedBox(height: 12),
+                const SizedBox(height: 12),
                 ListTile(
                   leading: CircleAvatar(
                     backgroundColor: p.primaryLight,
                     child: Icon(Icons.camera_alt_outlined, color: p.primaryDark),
                   ),
-                  title: Text('ক্যামেরা দিয়ে ছবি তুলুন'),
+                  title: Text(ctx.tr('ক্যামেরা দিয়ে ছবি তুলুন', 'Take a photo')),
                   onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
                 ),
                 ListTile(
@@ -88,7 +94,12 @@ class _PrescriptionVaultScreenState extends State<PrescriptionVaultScreen> {
                     backgroundColor: p.infoBg,
                     child: Icon(Icons.photo_library_outlined, color: p.info),
                   ),
-                  title: Text('গ্যালারি থেকে নির্বাচন করুন'),
+                  title: Text(
+                    ctx.tr(
+                      'গ্যালারি থেকে নির্বাচন করুন',
+                      'Choose from gallery',
+                    ),
+                  ),
                   onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
                 ),
               ],
@@ -124,7 +135,11 @@ class _PrescriptionVaultScreenState extends State<PrescriptionVaultScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('ছবি নেওয়া যায়নি। অনুমতি সেটিংস পরীক্ষা করুন।'),
+          content: Text(
+            isEn
+                ? 'Could not select image. Please check permissions.'
+                : 'ছবি নেওয়া যায়নি। অনুমতি সেটিংস পরীক্ষা করুন।',
+          ),
         ),
       );
     }
@@ -143,139 +158,167 @@ class _PrescriptionVaultScreenState extends State<PrescriptionVaultScreen> {
       isScrollControlled: true,
       showDragHandle: true,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModal) => SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              16,
-              4,
-              16,
-              MediaQuery.of(ctx).viewInsets.bottom + 16,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'প্রেসক্রিপশনের বিবরণ',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                  ),
-                  SizedBox(height: 12),
-                  TextField(
-                    controller: titleCtrl,
-                    decoration: InputDecoration(
-                      labelText: 'শিরোনাম *',
-                      hintText: 'যেমন: ফলো-আপ ভিজিট / শীতের প্রেসক্রিপশন',
+        builder: (ctx, setModal) {
+          final isEn = ctx.isEnglish;
+          return SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                4,
+                16,
+                MediaQuery.of(ctx).viewInsets.bottom + 16,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      ctx.tr('প্রেসক্রিপশনের বিবরণ', 'Prescription Details'),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                  SizedBox(height: 10),
-                  TextField(
-                    controller: doctorCtrl,
-                    decoration: InputDecoration(
-                      labelText: 'চিকিৎসকের নাম *',
-                      hintText: 'যেমন: ডাঃ ...',
-                    ),
-                  ),
-                  SizedBox(height: 10),
-                  TextField(
-                    controller: hospitalCtrl,
-                    decoration: InputDecoration(
-                      labelText: 'হাসপাতাল / চেম্বার (ঐচ্ছিক)',
-                    ),
-                  ),
-                  SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () async {
-                            final p = await showDatePicker(
-                              context: ctx,
-                              initialDate: visitDate,
-                              firstDate: DateTime(2015),
-                              lastDate: DateTime.now(),
-                            );
-                            if (p != null) setModal(() => visitDate = p);
-                          },
-                          icon: Icon(Icons.event_outlined, size: 16),
-                          label: Text(
-                            'তারিখ: ${BnFormat.dateShort(visitDate)}',
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: titleCtrl,
+                      decoration: InputDecoration(
+                        labelText: ctx.tr('শিরোনাম *', 'Title *'),
+                        hintText: ctx.tr(
+                          'যেমন: ফলো-আপ ভিজিট / শীতের প্রেসক্রিপশন',
+                          'e.g., Follow-up visit / Winter prescription',
                         ),
                       ),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () async {
-                            final p = await showDatePicker(
-                              context: ctx,
-                              initialDate: nextVisitDate ??
-                                  DateTime.now().add(Duration(days: 30)),
-                              firstDate: DateTime.now(),
-                              lastDate: DateTime(2035),
-                            );
-                            if (p != null) setModal(() => nextVisitDate = p);
-                          },
-                          icon: Icon(Icons.event_available_outlined, size: 16),
-                          label: Text(
-                            nextVisitDate == null
-                                ? 'পরবর্তী ভিজিট'
-                                : BnFormat.dateShort(nextVisitDate!),
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: doctorCtrl,
+                      decoration: InputDecoration(
+                        labelText: ctx.tr('চিকিৎসকের নাম *', 'Doctor name *'),
+                        hintText: ctx.tr('যেমন: ডাঃ ...', 'e.g., Dr. ...'),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: hospitalCtrl,
+                      decoration: InputDecoration(
+                        labelText: ctx.tr(
+                          'হাসপাতাল / চেম্বার (ঐচ্ছিক)',
+                          'Hospital / Clinic (optional)',
                         ),
                       ),
-                    ],
-                  ),
-                  SizedBox(height: 10),
-                  TextField(
-                    controller: notesCtrl,
-                    maxLines: 2,
-                    decoration: InputDecoration(
-                      labelText: 'নোট / পরীক্ষা-নিরীক্ষা (ঐচ্ছিক)',
                     ),
-                  ),
-                  SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        final t = titleCtrl.text.trim();
-                        final d = doctorCtrl.text.trim();
-                        if (t.isEmpty || d.isEmpty) {
-                          ScaffoldMessenger.of(ctx).showSnackBar(
-                            SnackBar(
-                              content:
-                                  Text('শিরোনাম ও চিকিৎসকের নাম আবশ্যক।'),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              final p = await showDatePicker(
+                                context: ctx,
+                                initialDate: visitDate,
+                                firstDate: DateTime(2015),
+                                lastDate: DateTime.now(),
+                              );
+                              if (p != null) setModal(() => visitDate = p);
+                            },
+                            icon: const Icon(Icons.event_outlined, size: 16),
+                            label: Text(
+                              ctx.tr(
+                                'তারিখ: ${AppText.dateShort(visitDate, isEnglish: false)}',
+                                'Visit: ${AppText.dateShort(visitDate, isEnglish: true)}',
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              final p = await showDatePicker(
+                                context: ctx,
+                                initialDate: nextVisitDate ??
+                                    DateTime.now().add(const Duration(days: 30)),
+                                firstDate: DateTime.now(),
+                                lastDate: DateTime(2035),
+                              );
+                              if (p != null) setModal(() => nextVisitDate = p);
+                            },
+                            icon: const Icon(Icons.event_available_outlined,
+                                size: 16),
+                            label: Text(
+                              nextVisitDate == null
+                                  ? ctx.tr('পরবর্তী ভিজিট', 'Next visit')
+                                  : AppText.dateShort(
+                                      nextVisitDate!,
+                                      isEnglish: isEn,
+                                    ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: notesCtrl,
+                      maxLines: 2,
+                      decoration: InputDecoration(
+                        labelText: ctx.tr(
+                          'নোট / পরীক্ষা-নিরীক্ষা (ঐচ্ছিক)',
+                          'Notes / lab tests (optional)',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          final t = titleCtrl.text.trim();
+                          final d = doctorCtrl.text.trim();
+                          if (t.isEmpty || d.isEmpty) {
+                            ScaffoldMessenger.of(ctx).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  ctx.tr(
+                                    'শিরোনাম ও চিকিৎসকের নাম আবশ্যক।',
+                                    'Title and doctor name are required.',
+                                  ),
+                                ),
+                              ),
+                            );
+                            return;
+                          }
+                          Navigator.of(ctx).pop(
+                            Prescription(
+                              title: t,
+                              doctorName: d,
+                              hospitalName: hospitalCtrl.text.trim(),
+                              visitDate: BnFormat.dateIso(visitDate),
+                              nextVisitDate: nextVisitDate == null
+                                  ? null
+                                  : BnFormat.dateIso(nextVisitDate!),
+                              imagePath: imagePath,
+                              notes: notesCtrl.text.trim(),
+                              createdAt: DateTime.now(),
                             ),
                           );
-                          return;
-                        }
-                        Navigator.of(ctx).pop(
-                          Prescription(
-                            title: t,
-                            doctorName: d,
-                            hospitalName: hospitalCtrl.text.trim(),
-                            visitDate: BnFormat.dateIso(visitDate),
-                            nextVisitDate: nextVisitDate == null
-                                ? null
-                                : BnFormat.dateIso(nextVisitDate!),
-                            imagePath: imagePath,
-                            notes: notesCtrl.text.trim(),
-                            createdAt: DateTime.now(),
-                          ),
-                        );
-                      },
-                      icon: Icon(Icons.save_outlined),
-                      label: Text('ভল্টে সংরক্ষণ করুন'),
+                        },
+                        icon: const Icon(Icons.save_outlined),
+                        label: Text(
+                          ctx.tr('ভল্টে সংরক্ষণ করুন', 'Save to Vault'),
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
 
@@ -289,59 +332,71 @@ class _PrescriptionVaultScreenState extends State<PrescriptionVaultScreen> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final isEn = context.isEnglish;
     final items = _filteredItems;
 
     return Scaffold(
-      appBar: AppBar(title: Text('প্রেসক্রিপশন ভল্ট')),
+      appBar: AppBar(
+        title: Text(context.tr('প্রেসক্রিপশন ভল্ট', 'Prescription Vault')),
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _addPrescription,
-        icon: Icon(Icons.add_photo_alternate_outlined),
-        label: Text('প্রেসক্রিপশন যোগ'),
+        icon: const Icon(Icons.add_photo_alternate_outlined),
+        label: Text(context.tr('প্রেসক্রিপশন যোগ', 'Add Prescription')),
       ),
       body: _loading
           ? Center(child: CircularProgressIndicator(color: p.primary))
           : ListView(
-              padding: EdgeInsets.fromLTRB(16, 12, 16, 90),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
               children: [
                 if (_allItems.isNotEmpty) ...[
                   TextField(
                     controller: _searchController,
                     onChanged: (v) => setState(() => _query = v.trim()),
                     decoration: InputDecoration(
-                      hintText: 'চিকিৎসক বা শিরোনাম দিয়ে খুঁজুন...',
-                      prefixIcon: Icon(Icons.search),
+                      hintText: context.tr(
+                        'চিকিৎসক বা শিরোনাম দিয়ে খুঁজুন...',
+                        'Search by doctor or title...',
+                      ),
+                      prefixIcon: const Icon(Icons.search),
                       suffixIcon: _query.isNotEmpty
                           ? IconButton(
                               onPressed: () {
                                 _searchController.clear();
                                 setState(() => _query = '');
                               },
-                              icon: Icon(Icons.clear),
+                              icon: const Icon(Icons.clear),
                             )
                           : null,
                     ),
                   ),
-                  SizedBox(height: 14),
+                  const SizedBox(height: 14),
                 ],
                 if (items.isEmpty)
                   EmptyStateCard(
                     icon: Icons.folder_shared_outlined,
-                    title: 'কোনো প্রেসক্রিপশন সংরক্ষিত নেই',
-                    subtitle:
-                        'সব প্রেসক্রিপশন, টেস্ট রিপোর্ট ও ফলো-আপ তারিখ নিরাপদে অফলাইনে এখানে জমা রাখুন।',
-                    actionLabel: 'প্রেসক্রিপশন যোগ করুন',
+                    title: context.tr(
+                      'কোনো প্রেসক্রিপশন সংরক্ষিত নেই',
+                      'No prescriptions saved yet',
+                    ),
+                    subtitle: context.tr(
+                      'সব প্রেসক্রিপশন, টেস্ট রিপোর্ট ও ফলো-আপ তারিখ নিরাপদে অফলাইনে এখানে জমা রাখুন।',
+                      'Keep all prescriptions, lab reports, and follow-up dates safely offline.',
+                    ),
+                    actionLabel:
+                        context.tr('প্রেসক্রিপশন যোগ করুন', 'Add Prescription'),
                     onAction: _addPrescription,
                   )
                 else
-                  ...items.map((rx) => _buildRxCard(p, rx)),
+                  ...items.map((rx) => _buildRxCard(p, rx, isEn)),
               ],
             ),
     );
   }
 
-  Widget _buildRxCard(AppPalette p, Prescription rx) {
+  Widget _buildRxCard(AppPalette p, Prescription rx, bool isEn) {
     return Padding(
-      padding: EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Card(
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
@@ -354,7 +409,7 @@ class _PrescriptionVaultScreenState extends State<PrescriptionVaultScreen> {
             if (changed == true) await _load();
           },
           child: Padding(
-            padding: EdgeInsets.all(12),
+            padding: const EdgeInsets.all(12),
             child: Row(
               children: [
                 ClipRRect(
@@ -371,7 +426,7 @@ class _PrescriptionVaultScreenState extends State<PrescriptionVaultScreen> {
                           ),
                   ),
                 ),
-                SizedBox(width: 12),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -386,7 +441,7 @@ class _PrescriptionVaultScreenState extends State<PrescriptionVaultScreen> {
                           color: p.textPrimary,
                         ),
                       ),
-                      SizedBox(height: 2),
+                      const SizedBox(height: 2),
                       Text(
                         rx.doctorName,
                         maxLines: 1,
@@ -407,14 +462,16 @@ class _PrescriptionVaultScreenState extends State<PrescriptionVaultScreen> {
                             color: p.textSecondary,
                           ),
                         ),
-                      SizedBox(height: 5),
+                      const SizedBox(height: 5),
                       Wrap(
                         spacing: 6,
                         runSpacing: 4,
                         children: [
                           Text(
-                            BnFormat.dateFull(
-                                BnFormat.parseIsoDate(rx.visitDate)),
+                            AppText.dateFull(
+                              BnFormat.parseIsoDate(rx.visitDate),
+                              isEnglish: isEn,
+                            ),
                             style: TextStyle(
                               fontSize: 12,
                               color: p.textMuted,
@@ -422,14 +479,17 @@ class _PrescriptionVaultScreenState extends State<PrescriptionVaultScreen> {
                           ),
                           if (rx.nextVisitDate != null)
                             Container(
-                              padding: EdgeInsets.symmetric(
+                              padding: const EdgeInsets.symmetric(
                                   horizontal: 7, vertical: 2),
                               decoration: BoxDecoration(
                                 color: p.accentLight,
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
-                                'পরবর্তী: ${BnFormat.dateShort(BnFormat.parseIsoDate(rx.nextVisitDate!))}',
+                                context.tr(
+                                  'পরবর্তী: ${AppText.dateShort(BnFormat.parseIsoDate(rx.nextVisitDate!), isEnglish: false)}',
+                                  'Next: ${AppText.dateShort(BnFormat.parseIsoDate(rx.nextVisitDate!), isEnglish: true)}',
+                                ),
                                 style: TextStyle(
                                   fontSize: 11,
                                   color: p.accentText,

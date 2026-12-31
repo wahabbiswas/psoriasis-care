@@ -2,19 +2,21 @@ import 'package:flutter/material.dart';
 
 import '../screens/disclaimer_screen.dart';
 import '../theme/app_theme.dart';
+import '../utils/app_strings.dart';
 
 class DisclaimerBanner extends StatelessWidget {
-  final String text;
+  final String? text;
 
   const DisclaimerBanner({
     super.key,
-    this.text =
-        'এই অ্যাপের তথ্য চিকিৎসকের পরামর্শের বিকল্প নয়। ওষুধ পরিবর্তনের আগে ডার্মাটোলজিস্টের সাথে কথা বলুন।',
+    this.text,
   });
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final resolvedText =
+        text ?? AppText.generalDisclaimer(isEnglish: context.isEnglish);
     return InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: () {
@@ -38,7 +40,7 @@ class DisclaimerBanner extends StatelessWidget {
             SizedBox(width: 8),
             Expanded(
               child: Text(
-                text,
+                resolvedText,
                 style: TextStyle(
                   fontSize: 12.5,
                   color: p.accentText,
