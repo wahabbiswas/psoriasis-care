@@ -1878,9 +1878,10 @@ class _AdminLoginDialogState extends State<_AdminLoginDialog> {
                       onPressed: () async {
                         final msg = _error;
                         if (msg == null || msg.isEmpty) return;
+                        final messenger = ScaffoldMessenger.of(context);
                         await Clipboard.setData(ClipboardData(text: msg));
                         if (!mounted) return;
-                        ScaffoldMessenger.of(context)
+                        messenger
                           ..hideCurrentSnackBar()
                           ..showSnackBar(
                             SnackBar(
