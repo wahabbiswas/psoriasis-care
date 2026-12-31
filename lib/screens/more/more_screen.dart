@@ -850,7 +850,7 @@ class _MoreScreenState extends State<MoreScreen> {
     if (mounted) setState(() {});
   }
 
-  Widget _buildProfileAndCloudCard(AppPalette p, bool isEn) {
+  Widget _buildProfileAndCloudCard(AppPalette p) {
     final userName = SettingsService.instance.userName;
     final doctorName = SettingsService.instance.doctorName;
     final driveService = GoogleDriveBackupService.instance;
