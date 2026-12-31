@@ -116,7 +116,9 @@ def rotate_tips(
     updated_doc = dict(tips_doc)
     updated_doc["version"] = int(tips_doc.get("version", 1))
     updated_doc["updated_at"] = today_iso
-    updated_doc["tips"] = [*manual_tips, *updated_auto]
+    combined = [*updated_auto, *manual_tips]
+    combined.sort(key=lambda t: str(t.get("date", "")), reverse=True)
+    updated_doc["tips"] = combined
     return updated_doc, new_tip
 
 
