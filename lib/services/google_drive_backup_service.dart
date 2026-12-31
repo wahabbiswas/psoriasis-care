@@ -12,6 +12,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../models/medication.dart';
+import '../models/personal_note.dart';
 import '../models/prescription.dart';
 import '../models/progress_photo.dart';
 import '../models/symptom_entry.dart';
@@ -50,6 +51,7 @@ class RemoteBackupPreview {
   final int medicationsCount;
   final int photosCount;
   final int prescriptionsCount;
+  final int personalNotesCount;
   final List<int> zipBytes;
 
   const RemoteBackupPreview({
@@ -62,6 +64,7 @@ class RemoteBackupPreview {
     required this.medicationsCount,
     required this.photosCount,
     required this.prescriptionsCount,
+    this.personalNotesCount = 0,
     required this.zipBytes,
   });
 
@@ -72,7 +75,8 @@ class RemoteBackupPreview {
       triggersCount +
       medicationsCount +
       photosCount +
-      prescriptionsCount;
+      prescriptionsCount +
+      personalNotesCount;
 }
 
 class BackupSummary {
@@ -83,6 +87,7 @@ class BackupSummary {
   final int medicationsCount;
   final int photosCount;
   final int prescriptionsCount;
+  final int personalNotesCount;
   final int skippedImages;
 
   const BackupSummary({
@@ -93,6 +98,7 @@ class BackupSummary {
     required this.medicationsCount,
     required this.photosCount,
     required this.prescriptionsCount,
+    this.personalNotesCount = 0,
     this.skippedImages = 0,
   });
 }
@@ -135,7 +141,7 @@ class GoogleDriveBackupService {
   GoogleDriveBackupService._internal();
 
   static const String _backupFileName = 'psoriasis_care_backup.zip';
-  static const int _backupSchemaVersion = 1;
+  static const int _backupSchemaVersion = 2;
 
   final GoogleSignIn _googleSignIn = GoogleSignIn(
     scopes: const [drive.DriveApi.driveAppdataScope],
@@ -318,6 +324,7 @@ class GoogleDriveBackupService {
         medicationsCount: countList('medications'),
         photosCount: countList('photos'),
         prescriptionsCount: countList('prescriptions'),
+        personalNotesCount: countList('personal_notes'),
         zipBytes: zipBytes,
       );
     } on DriveBackupException {
@@ -342,6 +349,7 @@ class GoogleDriveBackupService {
     final medications = await db.getMedications();
     final photos = await db.getPhotos();
     final prescriptions = await db.getPrescriptions();
+    final personalNotes = await db.getPersonalNotes();
     final profile = SettingsService.instance.exportProfileMap();
 
     final archive = Archive();
@@ -411,6 +419,8 @@ class GoogleDriveBackupService {
       'medications': medications.map((e) => e.toMap()..remove('id')).toList(),
       'photos': serializedPhotos,
       'prescriptions': serializedPrescriptions,
+      'personal_notes':
+          personalNotes.map((e) => e.toMap()..remove('id')).toList(),
     };
 
     final jsonBytes = utf8.encode(jsonEncode(payload));
@@ -479,6 +489,7 @@ class GoogleDriveBackupService {
       medicationsCount: medications.length,
       photosCount: photos.length,
       prescriptionsCount: prescriptions.length,
+      personalNotesCount: personalNotes.length,
       skippedImages: skippedImages,
     );
   }
@@ -603,12 +614,19 @@ class GoogleDriveBackupService {
       prescriptionsList.add(Prescription.fromMap(copy));
     }
 
+    final personalNotesList =
+        ((decoded['personal_notes'] as List<dynamic>?) ?? [])
+            .whereType<Map<String, dynamic>>()
+            .map(PersonalNote.fromMap)
+            .toList();
+
     await DatabaseHelper.instance.replaceAllFromBackup(
       symptoms: symptomsList,
       photos: photosList,
       triggers: triggersList,
       medications: medicationsList,
       prescriptions: prescriptionsList,
+      personalNotes: personalNotesList,
     );
 
     final profileRaw = decoded['profile'];
@@ -641,6 +659,7 @@ class GoogleDriveBackupService {
       medicationsCount: medicationsList.length,
       photosCount: photosList.length,
       prescriptionsCount: prescriptionsList.length,
+      personalNotesCount: personalNotesList.length,
       skippedImages: skippedImages,
     );
   }

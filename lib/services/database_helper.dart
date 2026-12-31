@@ -2,6 +2,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import '../models/medication.dart';
+import '../models/personal_note.dart';
 import '../models/prescription.dart';
 import '../models/progress_photo.dart';
 import '../models/symptom_entry.dart';
@@ -12,7 +13,7 @@ class DatabaseHelper {
   DatabaseHelper._internal();
 
   static const String _dbName = 'psoriasis_care.db';
-  static const int _dbVersion = 1;
+  static const int _dbVersion = 2;
 
   Database? _db;
 
@@ -29,6 +30,7 @@ class DatabaseHelper {
       dbPath,
       version: _dbVersion,
       onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
     );
   }
 
@@ -106,6 +108,30 @@ class DatabaseHelper {
       )
     ''');
     await db.execute('CREATE INDEX idx_prescriptions_visit ON prescriptions(visit_date)');
+    await _createPersonalNotesTable(db);
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await _createPersonalNotesTable(db);
+    }
+  }
+
+  Future<void> _createPersonalNotesTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS personal_notes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        content TEXT NOT NULL,
+        category TEXT NOT NULL,
+        is_pinned INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_personal_notes_updated ON personal_notes(is_pinned DESC, updated_at DESC)',
+    );
   }
 
   // ---------- Symptoms ----------
@@ -339,6 +365,39 @@ class DatabaseHelper {
     return rows.map(Prescription.fromMap).toList();
   }
 
+  // ---------- Personal Notes ----------
+  Future<int> insertPersonalNote(PersonalNote note) async {
+    final db = await database;
+    return db.insert('personal_notes', note.toMap());
+  }
+
+  Future<int> updatePersonalNote(PersonalNote note) async {
+    final db = await database;
+    return db.update(
+      'personal_notes',
+      note.toMap(),
+      where: 'id = ?',
+      whereArgs: [note.id],
+    );
+  }
+
+  Future<int> deletePersonalNote(int id) async {
+    final db = await database;
+    return db.delete('personal_notes', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<List<PersonalNote>> getPersonalNotes({String? category}) async {
+    final db = await database;
+    final hasCategory = category != null && category.isNotEmpty;
+    final rows = await db.query(
+      'personal_notes',
+      where: hasCategory ? 'category = ?' : null,
+      whereArgs: hasCategory ? [category] : null,
+      orderBy: 'is_pinned DESC, updated_at DESC, id DESC',
+    );
+    return rows.map(PersonalNote.fromMap).toList();
+  }
+
   Future<Map<String, int>> getRecordCounts() async {
     final db = await database;
     Future<int> countTable(String table) async {
@@ -352,6 +411,7 @@ class DatabaseHelper {
       'triggers': await countTable('triggers'),
       'medications': await countTable('medications'),
       'prescriptions': await countTable('prescriptions'),
+      'personal_notes': await countTable('personal_notes'),
     };
   }
 
@@ -361,6 +421,7 @@ class DatabaseHelper {
     required List<TriggerEntry> triggers,
     required List<Medication> medications,
     required List<Prescription> prescriptions,
+    List<PersonalNote> personalNotes = const [],
   }) async {
     final db = await database;
     await db.transaction((txn) async {
@@ -369,6 +430,7 @@ class DatabaseHelper {
       await txn.delete('triggers');
       await txn.delete('medications');
       await txn.delete('prescriptions');
+      await txn.delete('personal_notes');
 
       for (final entry in symptoms) {
         final map = entry.toMap()..remove('id');
@@ -389,6 +451,10 @@ class DatabaseHelper {
       for (final rx in prescriptions) {
         final map = rx.toMap()..remove('id');
         await txn.insert('prescriptions', map);
+      }
+      for (final note in personalNotes) {
+        final map = note.toMap()..remove('id');
+        await txn.insert('personal_notes', map);
       }
     });
   }
