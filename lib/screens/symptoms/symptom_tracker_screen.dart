@@ -373,10 +373,16 @@ class _SymptomTrackerScreenState extends State<SymptomTrackerScreen> {
                                 ? '$dateTxt\n$scoreTxt / 10'
                                 : '$dateTxt\n$scoreTxt / ১০',
                             TextStyle(
-                              fontFamily: AppTheme.fontFamily,
+                              fontFamily:
+                                  AppTheme.fontFamilyFor(isEn ? 'en' : 'bn'),
+                              fontFamilyFallback:
+                                  AppTheme.fontFamilyFallbackFor(
+                                isEn ? 'en' : 'bn',
+                              ),
                               color: p.tooltipFg,
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
+                              height: 1.48,
                             ),
                           );
                         }).toList(),

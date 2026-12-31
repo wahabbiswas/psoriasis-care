@@ -36,7 +36,10 @@ class DisclaimerBanner extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.info_outline, size: 18, color: p.accent),
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Icon(Icons.info_outline, size: 18, color: p.accent),
+            ),
             SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -44,11 +47,14 @@ class DisclaimerBanner extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12.5,
                   color: p.accentText,
-                  height: 1.4,
+                  height: 1.5,
                 ),
               ),
             ),
-            Icon(Icons.chevron_right, size: 18, color: p.accent),
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Icon(Icons.chevron_right, size: 18, color: p.accent),
+            ),
           ],
         ),
       ),

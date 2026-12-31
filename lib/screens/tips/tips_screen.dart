@@ -900,13 +900,17 @@ class _TipsScreenState extends State<TipsScreen>
           indicatorColor: p.primary,
           labelColor: p.primaryDark,
           unselectedLabelColor: p.textSecondary,
-          labelStyle: const TextStyle(
-            fontFamily: AppTheme.fontFamily,
+          labelStyle: TextStyle(
+            fontFamily: AppTheme.fontFamilyFor(en ? 'en' : 'bn'),
+            fontFamilyFallback:
+                AppTheme.fontFamilyFallbackFor(en ? 'en' : 'bn'),
             fontSize: 14.5,
             fontWeight: FontWeight.w700,
           ),
-          unselectedLabelStyle: const TextStyle(
-            fontFamily: AppTheme.fontFamily,
+          unselectedLabelStyle: TextStyle(
+            fontFamily: AppTheme.fontFamilyFor(en ? 'en' : 'bn'),
+            fontFamilyFallback:
+                AppTheme.fontFamilyFallbackFor(en ? 'en' : 'bn'),
             fontSize: 14.5,
             fontWeight: FontWeight.w500,
           ),
@@ -916,27 +920,29 @@ class _TipsScreenState extends State<TipsScreen>
           ],
         ),
       ),
-      body: Column(
+      body: TabBarView(
+        controller: _tabController,
         children: [
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _buildPublicTipsTab(p, en),
-                _buildMyNotesTab(p, en),
-              ],
-            ),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: DisclaimerBanner(
-                text: AppText.tipsDisclaimer(isEnglish: en),
-              ),
-            ),
-          ),
+          _buildPublicTipsTab(p, en),
+          _buildMyNotesTab(p, en),
         ],
+      ),
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: p.background,
+          border: Border(
+            top: BorderSide(color: p.border.withValues(alpha: 0.7)),
+          ),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: DisclaimerBanner(
+              text: AppText.tipsDisclaimer(isEnglish: en),
+            ),
+          ),
+        ),
       ),
       floatingActionButton: _tabController.index == 1
           ? FloatingActionButton.extended(
@@ -972,7 +978,7 @@ class _TipsScreenState extends State<TipsScreen>
       onRefresh: () => _refreshPublicTips(),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(16, 12, 16, _isAdmin ? 88 : 24),
+        padding: EdgeInsets.fromLTRB(16, 12, 16, _isAdmin ? 96 : 24),
         children: [
           if (_isAdmin) ...[
             Container(
@@ -1004,6 +1010,7 @@ class _TipsScreenState extends State<TipsScreen>
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
                         color: p.primaryDark,
+                        height: 1.48,
                       ),
                     ),
                   ),
@@ -1044,7 +1051,7 @@ class _TipsScreenState extends State<TipsScreen>
           ),
           const SizedBox(height: 10),
           SizedBox(
-            height: 38,
+            height: 40,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: categories.length,
@@ -1133,6 +1140,7 @@ class _TipsScreenState extends State<TipsScreen>
                       style: TextStyle(
                         fontSize: 12,
                         color: p.textSecondary,
+                        height: 1.48,
                       ),
                     ),
                   ),
@@ -1192,7 +1200,11 @@ class _TipsScreenState extends State<TipsScreen>
                   'No extra tips match this filter.',
                 ),
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: p.textMuted),
+                style: TextStyle(
+                  fontSize: 13,
+                  color: p.textMuted,
+                  height: 1.5,
+                ),
               ),
             )
           else
@@ -1226,11 +1238,12 @@ class _TipsScreenState extends State<TipsScreen>
               fontSize: 15,
               fontWeight: FontWeight.w700,
               color: p.textPrimary,
+              height: 1.48,
             ),
           ),
         ),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
           decoration: BoxDecoration(
             color: badgeBg,
             borderRadius: BorderRadius.circular(14),
@@ -1241,6 +1254,7 @@ class _TipsScreenState extends State<TipsScreen>
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
               color: accent,
+              height: 1.48,
             ),
           ),
         ),
@@ -1303,6 +1317,7 @@ class _TipsScreenState extends State<TipsScreen>
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
                             color: badgeColor,
+                            height: 1.48,
                           ),
                         ),
                       ),
@@ -1336,6 +1351,7 @@ class _TipsScreenState extends State<TipsScreen>
                                 fontWeight: FontWeight.w600,
                                 color:
                                     tip.isAuto ? p.primaryDark : p.accentText,
+                                height: 1.48,
                               ),
                             ),
                           ],
@@ -1350,7 +1366,11 @@ class _TipsScreenState extends State<TipsScreen>
                     padding: const EdgeInsets.only(top: 3),
                     child: Text(
                       AppText.dateShort(parsedDate, isEnglish: en),
-                      style: TextStyle(fontSize: 11.5, color: p.textMuted),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: p.textMuted,
+                        height: 1.48,
+                      ),
                     ),
                   ),
                 ],
@@ -1389,7 +1409,7 @@ class _TipsScreenState extends State<TipsScreen>
                 fontSize: 15.5,
                 fontWeight: FontWeight.w700,
                 color: p.textPrimary,
-                height: 1.35,
+                height: 1.48,
               ),
             ),
             const SizedBox(height: 5),
@@ -1398,7 +1418,7 @@ class _TipsScreenState extends State<TipsScreen>
               style: TextStyle(
                 fontSize: 13.5,
                 color: p.textSecondary,
-                height: 1.5,
+                height: 1.52,
               ),
             ),
             if (displayAuthor.isNotEmpty) ...[
@@ -1416,6 +1436,7 @@ class _TipsScreenState extends State<TipsScreen>
                         fontSize: 12,
                         color: p.textMuted,
                         fontWeight: FontWeight.w500,
+                        height: 1.48,
                       ),
                     ),
                   ),
@@ -1433,7 +1454,7 @@ class _TipsScreenState extends State<TipsScreen>
     final categories = ['সব', ...AppConstants.noteCategories];
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
       children: [
         TextField(
           controller: _noteSearchCtrl,
@@ -1455,7 +1476,7 @@ class _TipsScreenState extends State<TipsScreen>
         ),
         const SizedBox(height: 10),
         SizedBox(
-          height: 38,
+          height: 40,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: categories.length,
@@ -1546,6 +1567,7 @@ class _TipsScreenState extends State<TipsScreen>
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                         color: badgeColor,
+                        height: 1.48,
                       ),
                     ),
                   ),
@@ -1569,6 +1591,7 @@ class _TipsScreenState extends State<TipsScreen>
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
                               color: p.accentText,
+                              height: 1.48,
                             ),
                           ),
                         ],
@@ -1627,7 +1650,7 @@ class _TipsScreenState extends State<TipsScreen>
                         fontSize: 15.5,
                         fontWeight: FontWeight.w700,
                         color: p.textPrimary,
-                        height: 1.35,
+                        height: 1.48,
                       ),
                     ),
                     const SizedBox(height: 5),
@@ -1636,7 +1659,7 @@ class _TipsScreenState extends State<TipsScreen>
                       style: TextStyle(
                         fontSize: 13.5,
                         color: p.textSecondary,
-                        height: 1.48,
+                        height: 1.52,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -1644,7 +1667,11 @@ class _TipsScreenState extends State<TipsScreen>
                       en
                           ? 'Updated: ${AppText.relativeDate(note.updatedAt, isEnglish: true)}, ${AppText.time12(note.updatedAt.hour, note.updatedAt.minute, isEnglish: true)}'
                           : 'হালনাগাদ: ${BnFormat.relativeDate(note.updatedAt)}, ${BnFormat.time12(note.updatedAt.hour, note.updatedAt.minute)}',
-                      style: TextStyle(fontSize: 11.5, color: p.textMuted),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: p.textMuted,
+                        height: 1.48,
+                      ),
                     ),
                   ],
                 ),
@@ -1869,7 +1896,7 @@ class _AuthorPublishHelperSheetState extends State<_AuthorPublishHelperSheet> {
                 style: TextStyle(
                   fontSize: 12.5,
                   color: p.textSecondary,
-                  height: 1.4,
+                  height: 1.5,
                 ),
               ),
               const SizedBox(height: 12),
@@ -1938,10 +1965,14 @@ class _AuthorPublishHelperSheetState extends State<_AuthorPublishHelperSheet> {
                     previewJson,
                     style: TextStyle(
                       fontFamily: 'monospace',
-                      fontFamilyFallback: const [AppTheme.fontFamily],
+                      fontFamilyFallback: const [
+                        AppTheme.fontFamily,
+                        AppTheme.notoBengaliFontFamily,
+                        'sans-serif',
+                      ],
                       fontSize: 11.5,
                       color: p.textPrimary,
-                      height: 1.4,
+                      height: 1.48,
                     ),
                   ),
                 ),
@@ -1968,7 +1999,7 @@ class _AuthorPublishHelperSheetState extends State<_AuthorPublishHelperSheet> {
                     style: TextStyle(
                       fontSize: 12,
                       color: p.textPrimary,
-                      height: 1.35,
+                      height: 1.48,
                     ),
                   ),
                 ),
@@ -2080,7 +2111,7 @@ class _AdminLoginDialogState extends State<_AdminLoginDialog> {
               style: TextStyle(
                 fontSize: 12.5,
                 color: p.textSecondary,
-                height: 1.4,
+                height: 1.5,
               ),
             ),
             const SizedBox(height: 14),
@@ -2140,7 +2171,7 @@ class _AdminLoginDialogState extends State<_AdminLoginDialog> {
                           fontSize: 12,
                           color: p.danger,
                           fontWeight: FontWeight.w600,
-                          height: 1.38,
+                          height: 1.48,
                         ),
                       ),
                     ),
@@ -2497,7 +2528,7 @@ class _AdminTipEditorSheetState extends State<_AdminTipEditorSheet> {
                           style: TextStyle(
                             fontSize: 12,
                             color: p.textPrimary,
-                            height: 1.35,
+                            height: 1.48,
                           ),
                         ),
                       ),
@@ -2543,6 +2574,7 @@ class _AdminTipEditorSheetState extends State<_AdminTipEditorSheet> {
                     fontSize: 12.5,
                     color: p.danger,
                     fontWeight: FontWeight.w600,
+                    height: 1.48,
                   ),
                 ),
               ],
