@@ -2,17 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../data/daily_tips_pack.dart';
 import '../../models/personal_note.dart';
 import '../../models/public_tip.dart';
 import '../../services/database_helper.dart';
+import '../../services/draft_translator_service.dart';
 import '../../services/firebase_bootstrap.dart';
 import '../../services/firebase_tips_service.dart';
 import '../../services/public_tips_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_strings.dart';
 import '../../utils/bengali_format.dart';
 import '../../utils/constants.dart';
 import '../../widgets/disclaimer_banner.dart';
 import '../../widgets/empty_state_card.dart';
+import '../../widgets/language_picker_sheet.dart';
 
 class TipsScreen extends StatefulWidget {
   final VoidCallback? onNotesChanged;
@@ -27,7 +31,7 @@ class _TipsScreenState extends State<TipsScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
 
-  // Public tips state
+  // Public / Admin extra tips state
   final TextEditingController _publicSearchCtrl = TextEditingController();
   List<PublicTip> _publicTips = [];
   DateTime? _publicFetchedAt;
@@ -120,30 +124,45 @@ class _TipsScreenState extends State<TipsScreen>
     return categories.toList();
   }
 
-  List<PublicTip> get _filteredPublicTips {
-    final query = _publicSearchCtrl.text.trim().toLowerCase();
-    return _publicTips.where((tip) {
-      final matchesCategory =
-          _publicCategory == 'সব' || tip.category == _publicCategory;
-      if (!matchesCategory) return false;
-      if (query.isEmpty) return true;
-      return tip.title.toLowerCase().contains(query) ||
-          tip.content.toLowerCase().contains(query) ||
-          tip.category.toLowerCase().contains(query) ||
-          tip.author.toLowerCase().contains(query);
-    }).toList();
+  bool _matchesPublicTip(PublicTip tip, String query, bool isEnglish) {
+    final matchesCategory =
+        _publicCategory == 'সব' || tip.category == _publicCategory;
+    if (!matchesCategory) return false;
+    if (query.isEmpty) return true;
+    final localizedCat =
+        AppText.categoryLabel(tip.category, isEnglish: isEnglish).toLowerCase();
+    return tip.titleBn.toLowerCase().contains(query) ||
+        tip.bodyBn.toLowerCase().contains(query) ||
+        tip.titleEn.toLowerCase().contains(query) ||
+        tip.bodyEn.toLowerCase().contains(query) ||
+        tip.title.toLowerCase().contains(query) ||
+        tip.content.toLowerCase().contains(query) ||
+        tip.category.toLowerCase().contains(query) ||
+        localizedCat.contains(query) ||
+        tip.author.toLowerCase().contains(query);
   }
 
-  List<PersonalNote> get _filteredNotes {
+  List<PublicTip> _filteredExtraTips(bool isEnglish) {
+    final query = _publicSearchCtrl.text.trim().toLowerCase();
+    return _publicTips
+        .where((tip) => _matchesPublicTip(tip, query, isEnglish))
+        .toList();
+  }
+
+  List<PersonalNote> _filteredNotes(bool isEnglish) {
     final query = _noteSearchCtrl.text.trim().toLowerCase();
     return _notes.where((note) {
       final matchesCategory =
           _noteCategory == 'সব' || note.category == _noteCategory;
       if (!matchesCategory) return false;
       if (query.isEmpty) return true;
+      final localizedCat =
+          AppText.categoryLabel(note.category, isEnglish: isEnglish)
+              .toLowerCase();
       return note.title.toLowerCase().contains(query) ||
           note.content.toLowerCase().contains(query) ||
-          note.category.toLowerCase().contains(query);
+          note.category.toLowerCase().contains(query) ||
+          localizedCat.contains(query);
     }).toList();
   }
 
@@ -194,6 +213,7 @@ class _TipsScreenState extends State<TipsScreen>
   }
 
   Future<bool> _openGitHubTipsEditor() async {
+    final en = context.isEnglish;
     final uri = Uri.parse(AppConstants.tipsGitHubEditUrl);
     try {
       final launched = await launchUrl(
@@ -202,7 +222,9 @@ class _TipsScreenState extends State<TipsScreen>
       );
       if (launched) {
         _showSnack(
-          'GitHub এডিটর খোলা হচ্ছে—public/tips.json-এর tips তালিকায় JSON পেস্ট করে কমিট করুন।',
+          en
+              ? 'Opening GitHub editor — paste the JSON into public/tips.json and commit.'
+              : 'GitHub এডিটর খোলা হচ্ছে—public/tips.json-এর tips তালিকায় JSON পেস্ট করে কমিট করুন।',
         );
         return true;
       }
@@ -214,10 +236,16 @@ class _TipsScreenState extends State<TipsScreen>
       await Clipboard.setData(
         const ClipboardData(text: AppConstants.tipsGitHubEditUrl),
       );
-      _showSnack('ব্রাউজার খোলা যায়নি—GitHub এডিট লিংক কপি করা হয়েছে।');
+      _showSnack(
+        en
+            ? 'Could not open browser — GitHub edit link copied.'
+            : 'ব্রাউজার খোলা যায়নি—GitHub এডিট লিংক কপি করা হয়েছে।',
+      );
     } catch (_) {
       _showSnack(
-        'ব্রাউজার খোলা যায়নি এবং লিংক কপি করা সম্ভব হয়নি।',
+        en
+            ? 'Could not open browser or copy link.'
+            : 'ব্রাউজার খোলা যায়নি এবং লিংক কপি করা সম্ভব হয়নি।',
         isError: true,
       );
     }
@@ -237,6 +265,7 @@ class _TipsScreenState extends State<TipsScreen>
   }
 
   Future<void> _openAdminLogin() async {
+    final en = context.isEnglish;
     if (!FirebaseTipsService.instance.isAvailable) {
       final initFailed = FirebaseTipsService.instance.initFailed;
       final missingKeys = FirebaseTipsService.instance.missingConfigKeys;
@@ -250,8 +279,11 @@ class _TipsScreenState extends State<TipsScreen>
           return AlertDialog(
             title: Text(
               initFailed
-                  ? 'Firebase চালু করা যায়নি'
-                  : 'Firebase কনফিগার করা নেই',
+                  ? ctx.tr('Firebase চালু করা যায়নি', 'Firebase failed to start')
+                  : ctx.tr(
+                      'Firebase কনফিগার করা নেই',
+                      'Firebase is not configured',
+                    ),
             ),
             content: SingleChildScrollView(
               child: Column(
@@ -260,16 +292,20 @@ class _TipsScreenState extends State<TipsScreen>
                 children: [
                   Text(
                     initFailed
-                        ? 'এই বিল্ডে প্রয়োজনীয় FIREBASE_* কী পাওয়া গেছে, কিন্তু Firebase চালু হতে পারেনি। '
-                            'GitHub Secrets/Variables-এর মানগুলো যাচাই করে নতুন Release APK বিল্ড করুন।'
-                        : 'সরাসরি টিপস প্রকাশের জন্য এই বিল্ডে নিচের প্রয়োজনীয় FIREBASE_* কীগুলো পাওয়া যায়নি। '
-                            'GitHub Settings → Secrets and variables → Actions-এ যুক্ত করে নতুন Release APK বিল্ড করুন।',
-                    style: TextStyle(fontSize: 13.5, height: 1.45),
+                        ? ctx.tr(
+                            'এই বিল্ডে প্রয়োজনীয় FIREBASE_* কী পাওয়া গেছে, কিন্তু Firebase চালু হতে পারেনি। GitHub Secrets/Variables-এর মানগুলো যাচাই করে নতুন Release APK বিল্ড করুন।',
+                            'Required FIREBASE_* keys were found in this build, but Firebase failed to initialize. Verify your GitHub Secrets/Variables and rebuild.',
+                          )
+                        : ctx.tr(
+                            'সরাসরি টিপস প্রকাশের জন্য এই বিল্ডে নিচের প্রয়োজনীয় FIREBASE_* কীগুলো পাওয়া যায়নি। GitHub Settings → Secrets and variables → Actions-এ যুক্ত করে নতুন Release APK বিল্ড করুন।',
+                            'Required FIREBASE_* keys are missing in this build. Add them in GitHub Settings → Secrets and variables → Actions and rebuild.',
+                          ),
+                    style: const TextStyle(fontSize: 13.5, height: 1.45),
                   ),
-                  SizedBox(height: 12),
+                  const SizedBox(height: 12),
                   Container(
                     width: double.infinity,
-                    padding: EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: p.primarySoft,
                       borderRadius: BorderRadius.circular(12),
@@ -280,28 +316,34 @@ class _TipsScreenState extends State<TipsScreen>
                       children: [
                         if (initFailed && errorDetail.isNotEmpty) ...[
                           Text(
-                            'ত্রুটি কোড: $errorDetail',
+                            ctx.tr(
+                              'ত্রুটি কোড: $errorDetail',
+                              'Error: $errorDetail',
+                            ),
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
                               color: p.danger,
                             ),
                           ),
-                          SizedBox(height: 8),
+                          const SizedBox(height: 8),
                         ],
                         if (!initFailed && missingKeys.isNotEmpty) ...[
                           Text(
-                            'ফাঁকা থাকা আবশ্যক কী (${BnFormat.digits(missingKeys.length)}/৪):',
+                            ctx.tr(
+                              'ফাঁকা থাকা আবশ্যক কী (${BnFormat.digits(missingKeys.length)}/৪):',
+                              'Missing required keys (${missingKeys.length}/4):',
+                            ),
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
                               color: p.textPrimary,
                             ),
                           ),
-                          SizedBox(height: 6),
+                          const SizedBox(height: 6),
                           ...missingKeys.map(
                             (key) => Padding(
-                              padding: EdgeInsets.only(bottom: 3),
+                              padding: const EdgeInsets.only(bottom: 3),
                               child: Row(
                                 children: [
                                   Icon(
@@ -309,7 +351,7 @@ class _TipsScreenState extends State<TipsScreen>
                                     size: 15,
                                     color: p.danger,
                                   ),
-                                  SizedBox(width: 6),
+                                  const SizedBox(width: 6),
                                   Expanded(
                                     child: Text(
                                       key,
@@ -325,7 +367,7 @@ class _TipsScreenState extends State<TipsScreen>
                               ),
                             ),
                           ),
-                          SizedBox(height: 6),
+                          const SizedBox(height: 6),
                         ],
                         Row(
                           children: [
@@ -336,11 +378,11 @@ class _TipsScreenState extends State<TipsScreen>
                               size: 15,
                               color: hasBucket ? p.severityLow : p.textMuted,
                             ),
-                            SizedBox(width: 6),
+                            const SizedBox(width: 6),
                             Expanded(
                               child: Text(
                                 '${FirebaseBootstrap.keyStorageBucket}: '
-                                '${hasBucket ? 'সেট করা আছে' : 'ফাঁকা (ঐচ্ছিক)'}',
+                                '${hasBucket ? ctx.tr("সেট করা আছে", "set") : ctx.tr("ফাঁকা (ঐচ্ছিক)", "empty (optional)")}',
                                 style: TextStyle(
                                   fontSize: 11.5,
                                   color: p.textSecondary,
@@ -352,9 +394,12 @@ class _TipsScreenState extends State<TipsScreen>
                       ],
                     ),
                   ),
-                  SizedBox(height: 10),
+                  const SizedBox(height: 10),
                   Text(
-                    'বর্তমানে অ্যাপটি অফলাইন ক্যাশ, GitHub public/tips.json ও দৈনিক স্বয়ংক্রিয় টিপস ফিডে স্বাভাবিকভাবে চলছে।',
+                    ctx.tr(
+                      'বর্তমানে অ্যাপটি অফলাইন দৈনিক অটো-টিপস, ক্যাশ ও GitHub টিপস ফিডে স্বাভাবিকভাবে চলছে।',
+                      'The app continues to work normally with offline daily auto tips, cache, and the GitHub feed.',
+                    ),
                     style: TextStyle(
                       fontSize: 12.5,
                       color: p.textSecondary,
@@ -374,14 +419,18 @@ class _TipsScreenState extends State<TipsScreen>
                     if (ctx.mounted) {
                       Navigator.of(ctx).pop();
                     }
-                    _showSnack('ফাঁকা FIREBASE_* কী-এর নামগুলো কপি করা হয়েছে।');
+                    _showSnack(
+                      en
+                          ? 'Missing FIREBASE_* key names copied.'
+                          : 'ফাঁকা FIREBASE_* কী-এর নামগুলো কপি করা হয়েছে।',
+                    );
                   },
                   icon: const Icon(Icons.copy_outlined, size: 17),
-                  label: const Text('কী-এর নাম কপি করুন'),
+                  label: Text(ctx.tr('কী-এর নাম কপি করুন', 'Copy key names')),
                 ),
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text('ঠিক আছে'),
+                child: Text(ctx.tr('ঠিক আছে', 'OK')),
               ),
             ],
           );
@@ -395,21 +444,35 @@ class _TipsScreenState extends State<TipsScreen>
       builder: (_) => const _AdminLoginDialog(),
     );
     if (ok == true && mounted) {
-      _showSnack('অ্যাডমিন হিসেবে লগইন সফল হয়েছে।');
+      _showSnack(
+        en
+            ? 'Admin login successful.'
+            : 'অ্যাডমিন হিসেবে লগইন সফল হয়েছে।',
+      );
       await _refreshPublicTips(silentIfCached: true);
     }
   }
 
   Future<void> _signOutAdmin() async {
+    final en = context.isEnglish;
     await FirebaseTipsService.instance.signOutAdmin();
     if (!mounted) return;
-    _showSnack('অ্যাডমিন অ্যাকাউন্ট থেকে লগআউট হয়েছে।');
+    _showSnack(
+      en
+          ? 'Signed out from admin account.'
+          : 'অ্যাডমিন অ্যাকাউন্ট থেকে লগআউট হয়েছে।',
+    );
   }
 
   Future<void> _openAdminTipEditor({PublicTip? existing}) async {
+    final en = context.isEnglish;
     if (!_isAdmin) {
-      _showSnack('শুধুমাত্র অনুমোদিত অ্যাডমিন টিপস প্রকাশ করতে পারবেন।',
-          isError: true);
+      _showSnack(
+        en
+            ? 'Only authorized admins can publish tips.'
+            : 'শুধুমাত্র অনুমোদিত অ্যাডমিন টিপস প্রকাশ করতে পারবেন।',
+        isError: true,
+      );
       return;
     }
     final saved = await showModalBottomSheet<bool>(
@@ -419,24 +482,37 @@ class _TipsScreenState extends State<TipsScreen>
       builder: (_) => _AdminTipEditorSheet(existing: existing),
     );
     if (saved == true && mounted) {
-      _showSnack(existing == null
-          ? 'নতুন টিপস সরাসরি প্রকাশিত হয়েছে।'
-          : 'টিপস সফলভাবে আপডেট হয়েছে।');
+      _showSnack(
+        existing == null
+            ? (en
+                ? 'New extra tip published.'
+                : 'নতুন টিপস সরাসরি প্রকাশিত হয়েছে।')
+            : (en
+                ? 'Tip updated successfully.'
+                : 'টিপস সফলভাবে আপডেট হয়েছে।'),
+      );
       await _refreshPublicTips(silentIfCached: true);
     }
   }
 
   Future<void> _deletePublicTip(PublicTip tip) async {
     if (!_isAdmin) return;
+    final en = context.isEnglish;
+    final displayTitle = tip.localizedTitle(en);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('টিপস মুছে ফেলবেন?'),
-        content: Text('"${tip.title}" সবার টিপস থেকে স্থায়ীভাবে মুছে যাবে।'),
+        title: Text(ctx.tr('টিপস মুছে ফেলবেন?', 'Delete this tip?')),
+        content: Text(
+          ctx.tr(
+            '"$displayTitle" অ্যাডমিনের বাড়তি টিপস থেকে স্থায়ীভাবে মুছে যাবে।',
+            '"$displayTitle" will be permanently removed from Extra Tips.',
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('বাতিল'),
+            child: Text(ctx.tr('বাতিল', 'Cancel')),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -444,7 +520,7 @@ class _TipsScreenState extends State<TipsScreen>
               foregroundColor: Theme.of(ctx).colorScheme.onError,
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('মুছে ফেলুন'),
+            child: Text(ctx.tr('মুছে ফেলুন', 'Delete')),
           ),
         ],
       ),
@@ -453,7 +529,7 @@ class _TipsScreenState extends State<TipsScreen>
     try {
       await FirebaseTipsService.instance.deleteTip(tip.id);
       if (!mounted) return;
-      _showSnack('টিপসটি মুছে ফেলা হয়েছে।');
+      _showSnack(en ? 'Tip deleted.' : 'টিপসটি মুছে ফেলা হয়েছে।');
       await _refreshPublicTips(silentIfCached: true);
     } on FirebaseTipsException catch (e) {
       _showSnack(e.message, isError: true);
@@ -461,12 +537,13 @@ class _TipsScreenState extends State<TipsScreen>
   }
 
   Future<void> _openNoteEditor({PersonalNote? existing}) async {
+    final en = context.isEnglish;
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
     final contentCtrl = TextEditingController(text: existing?.content ?? '');
-    var selectedCategory =
-        (existing != null && AppConstants.noteCategories.contains(existing.category))
-            ? existing.category
-            : AppConstants.noteCategories.first;
+    var selectedCategory = (existing != null &&
+            AppConstants.noteCategories.contains(existing.category))
+        ? existing.category
+        : AppConstants.noteCategories.first;
     var isPinned = existing?.isPinned ?? false;
 
     final saved = await showModalBottomSheet<bool>(
@@ -475,6 +552,7 @@ class _TipsScreenState extends State<TipsScreen>
       showDragHandle: true,
       builder: (ctx) {
         final p = ctx.palette;
+        final sheetEn = ctx.isEnglish;
         return StatefulBuilder(
           builder: (ctx, setSheetState) {
             return SafeArea(
@@ -491,33 +569,44 @@ class _TipsScreenState extends State<TipsScreen>
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        existing == null ? 'নতুন ব্যক্তিগত নোট' : 'নোট সম্পাদনা',
+                        existing == null
+                            ? ctx.tr('নতুন ব্যক্তিগত নোট', 'New Personal Note')
+                            : ctx.tr('নোট সম্পাদনা', 'Edit Note'),
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
                           color: p.textPrimary,
                         ),
                       ),
-                      SizedBox(height: 12),
+                      const SizedBox(height: 12),
                       TextField(
                         controller: titleCtrl,
                         textInputAction: TextInputAction.next,
                         decoration: InputDecoration(
-                          labelText: 'শিরোনাম *',
-                          hintText: 'যেমন: শীতের রাতের ময়েশ্চারাইজার নোট',
+                          labelText: ctx.tr('শিরোনাম *', 'Title *'),
+                          hintText: ctx.tr(
+                            'যেমন: শীতের রাতের ময়েশ্চারাইজার নোট',
+                            'e.g., Winter night moisturizer routine',
+                          ),
                         ),
                       ),
-                      SizedBox(height: 12),
+                      const SizedBox(height: 12),
                       DropdownButtonFormField<String>(
                         value: selectedCategory,
                         decoration: InputDecoration(
-                          labelText: 'ক্যাটাগরি',
-                          prefixIcon: Icon(Icons.label_outline, color: p.primary),
+                          labelText: ctx.tr('ক্যাটাগরি', 'Category'),
+                          prefixIcon:
+                              Icon(Icons.label_outline, color: p.primary),
                         ),
                         items: AppConstants.noteCategories
                             .map((cat) => DropdownMenuItem(
                                   value: cat,
-                                  child: Text(cat),
+                                  child: Text(
+                                    AppText.categoryLabel(
+                                      cat,
+                                      isEnglish: sheetEn,
+                                    ),
+                                  ),
                                 ))
                             .toList(),
                         onChanged: (val) {
@@ -526,34 +615,40 @@ class _TipsScreenState extends State<TipsScreen>
                           }
                         },
                       ),
-                      SizedBox(height: 12),
+                      const SizedBox(height: 12),
                       TextField(
                         controller: contentCtrl,
                         minLines: 4,
                         maxLines: 8,
                         decoration: InputDecoration(
-                          labelText: 'বিস্তারিত নোট *',
-                          hintText:
-                              'আপনার পর্যবেক্ষণ, উপকারী অভ্যাস বা ডাক্তারকে জিজ্ঞাসার প্রশ্ন লিখুন...',
+                          labelText: ctx.tr('বিস্তারিত নোট *', 'Note details *'),
+                          hintText: ctx.tr(
+                            'আপনার পর্যবেক্ষণ, উপকারী অভ্যাস বা ডাক্তারকে জিজ্ঞাসার প্রশ্ন লিখুন...',
+                            'Write your observations, helpful habits, or questions for your doctor...',
+                          ),
                           alignLabelWithHint: true,
                         ),
                       ),
-                      SizedBox(height: 8),
+                      const SizedBox(height: 8),
                       SwitchListTile(
-                        contentPadding: EdgeInsets.symmetric(horizontal: 4),
+                        contentPadding:
+                            const EdgeInsets.symmetric(horizontal: 4),
                         secondary: Icon(
                           isPinned ? Icons.push_pin : Icons.push_pin_outlined,
                           color: isPinned ? p.accent : p.textSecondary,
                         ),
                         title: Text(
-                          'উপরে পিন করে রাখুন',
+                          ctx.tr('উপরে পিন করে রাখুন', 'Pin to top'),
                           style: TextStyle(
                             fontWeight: FontWeight.w600,
                             color: p.textPrimary,
                           ),
                         ),
                         subtitle: Text(
-                          'গুরুত্বপূর্ণ নোট সবসময় তালিকার শীর্ষে থাকবে',
+                          ctx.tr(
+                            'গুরুত্বপূর্ণ নোট সবসময় তালিকার শীর্ষে থাকবে',
+                            'Important notes always stay at the top',
+                          ),
                           style: TextStyle(
                             fontSize: 12,
                             color: p.textSecondary,
@@ -563,7 +658,7 @@ class _TipsScreenState extends State<TipsScreen>
                         onChanged: (val) =>
                             setSheetState(() => isPinned = val),
                       ),
-                      SizedBox(height: 12),
+                      const SizedBox(height: 12),
                       ElevatedButton.icon(
                         onPressed: () {
                           if (titleCtrl.text.trim().isEmpty ||
@@ -571,7 +666,10 @@ class _TipsScreenState extends State<TipsScreen>
                             ScaffoldMessenger.of(ctx).showSnackBar(
                               SnackBar(
                                 content: Text(
-                                  'দয়া করে নোটের শিরোনাম ও বিস্তারিত উভয়ই লিখুন।',
+                                  ctx.tr(
+                                    'দয়া করে নোটের শিরোনাম ও বিস্তারিত উভয়ই লিখুন।',
+                                    'Please enter both title and note details.',
+                                  ),
                                 ),
                               ),
                             );
@@ -579,9 +677,11 @@ class _TipsScreenState extends State<TipsScreen>
                           }
                           Navigator.of(ctx).pop(true);
                         },
-                        icon: Icon(Icons.save_outlined, size: 20),
+                        icon: const Icon(Icons.save_outlined, size: 20),
                         label: Text(
-                          existing == null ? 'নোট সংরক্ষণ করুন' : 'আপডেট করুন',
+                          existing == null
+                              ? ctx.tr('নোট সংরক্ষণ করুন', 'Save Note')
+                              : ctx.tr('আপডেট করুন', 'Update'),
                         ),
                       ),
                     ],
@@ -607,10 +707,12 @@ class _TipsScreenState extends State<TipsScreen>
       );
       if (existing == null) {
         await DatabaseHelper.instance.insertPersonalNote(note);
-        _showSnack('নতুন ব্যক্তিগত নোট সংরক্ষিত হয়েছে।');
+        _showSnack(
+          en ? 'Personal note saved.' : 'নতুন ব্যক্তিগত নোট সংরক্ষিত হয়েছে।',
+        );
       } else {
         await DatabaseHelper.instance.updatePersonalNote(note);
-        _showSnack('নোট আপডেট করা হয়েছে।');
+        _showSnack(en ? 'Note updated.' : 'নোট আপডেট করা হয়েছে।');
       }
       widget.onNotesChanged?.call();
       await _loadNotes();
@@ -621,6 +723,7 @@ class _TipsScreenState extends State<TipsScreen>
   }
 
   Future<void> _togglePin(PersonalNote note) async {
+    final en = context.isEnglish;
     final updated = note.copyWith(
       isPinned: !note.isPinned,
       updatedAt: DateTime.now(),
@@ -628,20 +731,30 @@ class _TipsScreenState extends State<TipsScreen>
     await DatabaseHelper.instance.updatePersonalNote(updated);
     widget.onNotesChanged?.call();
     await _loadNotes();
-    _showSnack(updated.isPinned ? 'নোটটি পিন করা হয়েছে।' : 'পিন সরানো হয়েছে।');
+    _showSnack(
+      updated.isPinned
+          ? (en ? 'Note pinned.' : 'নোটটি পিন করা হয়েছে।')
+          : (en ? 'Note unpinned.' : 'পিন সরানো হয়েছে।'),
+    );
   }
 
   Future<void> _deleteNote(PersonalNote note) async {
     if (note.id == null) return;
+    final en = context.isEnglish;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('নোট মুছে ফেলবেন?'),
-        content: Text('"${note.title}" স্থায়ীভাবে মুছে যাবে।'),
+        title: Text(ctx.tr('নোট মুছে ফেলবেন?', 'Delete note?')),
+        content: Text(
+          ctx.tr(
+            '"${note.title}" স্থায়ীভাবে মুছে যাবে।',
+            '"${note.title}" will be permanently deleted.',
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text('বাতিল'),
+            child: Text(ctx.tr('বাতিল', 'Cancel')),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -649,7 +762,7 @@ class _TipsScreenState extends State<TipsScreen>
               foregroundColor: Theme.of(ctx).colorScheme.onError,
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('মুছে ফেলুন'),
+            child: Text(ctx.tr('মুছে ফেলুন', 'Delete')),
           ),
         ],
       ),
@@ -658,115 +771,148 @@ class _TipsScreenState extends State<TipsScreen>
       await DatabaseHelper.instance.deletePersonalNote(note.id!);
       widget.onNotesChanged?.call();
       await _loadNotes();
-      _showSnack('নোটটি মুছে ফেলা হয়েছে।');
+      _showSnack(en ? 'Note deleted.' : 'নোটটি মুছে ফেলা হয়েছে।');
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final en = context.isEnglish;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('টিপস ও নোট'),
+        title: Text(context.tr('টিপস ও নোট', 'Tips & Notes')),
         actions: [
-          if (_tabController.index == 0)
-            PopupMenuButton<String>(
-              tooltip: 'টিপস প্রকাশ ও রিফ্রেশ',
-              icon: Icon(Icons.more_vert, color: p.textPrimary),
-              onSelected: (value) {
-                if (value == 'admin_publish') {
-                  _openAdminTipEditor();
-                } else if (value == 'admin_login') {
-                  _openAdminLogin();
-                } else if (value == 'admin_logout') {
-                  _signOutAdmin();
-                } else if (value == 'publish') {
-                  _openAuthorPublishHelper();
-                } else if (value == 'github') {
-                  _openGitHubTipsEditor();
-                } else if (value == 'refresh') {
-                  _refreshPublicTips();
-                }
-              },
-              itemBuilder: (_) => [
+          PopupMenuButton<String>(
+            tooltip: context.tr(
+              'ভাষা, টিপস প্রকাশ ও রিফ্রেশ',
+              'Language, publish & refresh',
+            ),
+            icon: Icon(Icons.more_vert, color: p.textPrimary),
+            onSelected: (value) {
+              if (value == 'language') {
+                LanguagePickerSheet.show(context);
+              } else if (value == 'admin_publish') {
+                _openAdminTipEditor();
+              } else if (value == 'admin_login') {
+                _openAdminLogin();
+              } else if (value == 'admin_logout') {
+                _signOutAdmin();
+              } else if (value == 'publish') {
+                _openAuthorPublishHelper();
+              } else if (value == 'github') {
+                _openGitHubTipsEditor();
+              } else if (value == 'refresh') {
+                _refreshPublicTips();
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'language',
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  leading: const Icon(Icons.language_rounded),
+                  title: Text(
+                    'Language / ভাষা (${AppText.languageName(context.langCode)})',
+                  ),
+                ),
+              ),
+              if (_tabController.index == 0) ...[
+                const PopupMenuDivider(),
                 if (_isAdmin) ...[
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'admin_publish',
                     child: ListTile(
                       contentPadding: EdgeInsets.zero,
                       dense: true,
-                      leading: Icon(Icons.add_comment_outlined),
-                      title: Text('সরাসরি টিপস প্রকাশ করুন'),
+                      leading: const Icon(Icons.add_comment_outlined),
+                      title: Text(
+                        context.tr(
+                          'সরাসরি টিপস প্রকাশ করুন',
+                          'Publish extra tip',
+                        ),
+                      ),
                     ),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'admin_logout',
                     child: ListTile(
                       contentPadding: EdgeInsets.zero,
                       dense: true,
-                      leading: Icon(Icons.logout_outlined),
-                      title: Text('অ্যাডমিন লগআউট'),
+                      leading: const Icon(Icons.logout_outlined),
+                      title: Text(context.tr('অ্যাডমিন লগআউট', 'Admin logout')),
                     ),
                   ),
                 ] else
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'admin_login',
                     child: ListTile(
                       contentPadding: EdgeInsets.zero,
                       dense: true,
-                      leading: Icon(Icons.admin_panel_settings_outlined),
-                      title: Text('অ্যাডমিন লগইন'),
+                      leading: const Icon(Icons.admin_panel_settings_outlined),
+                      title: Text(context.tr('অ্যাডমিন লগইন', 'Admin login')),
                     ),
                   ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'publish',
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
                     dense: true,
-                    leading: Icon(Icons.edit_note_outlined),
-                    title: Text('লেখকের টিপস তৈরি ও প্রকাশ'),
+                    leading: const Icon(Icons.edit_note_outlined),
+                    title: Text(
+                      context.tr(
+                        'লেখকের টিপস তৈরি ও প্রকাশ',
+                        'Author JSON helper',
+                      ),
+                    ),
                   ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'github',
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
                     dense: true,
-                    leading: Icon(Icons.open_in_new),
-                    title: Text('GitHub এডিটর খুলুন'),
+                    leading: const Icon(Icons.open_in_new),
+                    title: Text(
+                      context.tr('GitHub এডিটর খুলুন', 'Open GitHub editor'),
+                    ),
                   ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'refresh',
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
                     dense: true,
-                    leading: Icon(Icons.refresh),
-                    title: Text('টিপস রিফ্রেশ করুন'),
+                    leading: const Icon(Icons.refresh),
+                    title: Text(
+                      context.tr('টিপস রিফ্রেশ করুন', 'Refresh tips'),
+                    ),
                   ),
                 ),
               ],
-            ),
+            ],
+          ),
         ],
         bottom: TabBar(
           controller: _tabController,
           indicatorColor: p.primary,
           labelColor: p.primaryDark,
           unselectedLabelColor: p.textSecondary,
-          labelStyle: TextStyle(
+          labelStyle: const TextStyle(
             fontFamily: AppTheme.fontFamily,
             fontSize: 14.5,
             fontWeight: FontWeight.w700,
           ),
-          unselectedLabelStyle: TextStyle(
+          unselectedLabelStyle: const TextStyle(
             fontFamily: AppTheme.fontFamily,
             fontSize: 14.5,
             fontWeight: FontWeight.w500,
           ),
-          tabs: const [
-            Tab(text: 'সবার টিপস'),
-            Tab(text: 'আমার নোট'),
+          tabs: [
+            Tab(text: context.tr('সবার টিপস', 'Shared Tips')),
+            Tab(text: context.tr('আমার নোট', 'My Notes')),
           ],
         ),
       ),
@@ -776,16 +922,18 @@ class _TipsScreenState extends State<TipsScreen>
             child: TabBarView(
               controller: _tabController,
               children: [
-                _buildPublicTipsTab(p),
-                _buildMyNotesTab(p),
+                _buildPublicTipsTab(p, en),
+                _buildMyNotesTab(p, en),
               ],
             ),
           ),
           SafeArea(
             top: false,
             child: Padding(
-              padding: EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: const DisclaimerBanner(text: AppConstants.tipsDisclaimer),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: DisclaimerBanner(
+                text: AppText.tipsDisclaimer(isEnglish: en),
+              ),
             ),
           ),
         ],
@@ -793,24 +941,29 @@ class _TipsScreenState extends State<TipsScreen>
       floatingActionButton: _tabController.index == 1
           ? FloatingActionButton.extended(
               onPressed: () => _openNoteEditor(),
-              icon: Icon(Icons.note_add_outlined),
-              label: Text('নতুন নোট'),
+              icon: const Icon(Icons.note_add_outlined),
+              label: Text(context.tr('নতুন নোট', 'New Note')),
             )
           : (_isAdmin
               ? FloatingActionButton.extended(
                   onPressed: () => _openAdminTipEditor(),
-                  icon: Icon(Icons.publish_outlined),
-                  label: Text('টিপস প্রকাশ'),
+                  icon: const Icon(Icons.publish_outlined),
+                  label: Text(context.tr('টিপস প্রকাশ', 'Publish Tip')),
                 )
               : null),
     );
   }
 
-  Widget _buildPublicTipsTab(AppPalette p) {
-    final filtered = _filteredPublicTips;
+  Widget _buildPublicTipsTab(AppPalette p, bool en) {
+    final query = _publicSearchCtrl.text.trim().toLowerCase();
+    final todayTip = DailyTipsPack.getTodayTip();
+    final showTodayTip = _matchesPublicTip(todayTip, query, en);
+    final extraTips = _filteredExtraTips(en);
     final categories = _availablePublicCategories;
     final updatedText = _publicFetchedAt != null
-        ? 'সর্বশেষ আপডেট: ${BnFormat.dateShort(_publicFetchedAt!)}, ${BnFormat.time12(_publicFetchedAt!.hour, _publicFetchedAt!.minute)}'
+        ? (en
+            ? 'Updated: ${AppText.dateShort(_publicFetchedAt!, isEnglish: true)}, ${AppText.time12(_publicFetchedAt!.hour, _publicFetchedAt!.minute, isEnglish: true)}'
+            : 'সর্বশেষ আপডেট: ${BnFormat.dateShort(_publicFetchedAt!)}, ${BnFormat.time12(_publicFetchedAt!.hour, _publicFetchedAt!.minute)}')
         : '';
 
     return RefreshIndicator(
@@ -823,8 +976,8 @@ class _TipsScreenState extends State<TipsScreen>
         children: [
           if (_isAdmin) ...[
             Container(
-              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              margin: EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              margin: const EdgeInsets.only(bottom: 10),
               decoration: BoxDecoration(
                 color: p.primarySoft,
                 borderRadius: BorderRadius.circular(12),
@@ -837,12 +990,14 @@ class _TipsScreenState extends State<TipsScreen>
                     size: 18,
                     color: p.primaryDark,
                   ),
-                  SizedBox(width: 8),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       FirebaseTipsService.instance.adminEmail.isNotEmpty
-                          ? 'অ্যাডমিন মোড: ${FirebaseTipsService.instance.adminEmail}'
-                          : 'অ্যাডমিন মোড সক্রিয়',
+                          ? (en
+                              ? 'Admin mode: ${FirebaseTipsService.instance.adminEmail}'
+                              : 'অ্যাডমিন মোড: ${FirebaseTipsService.instance.adminEmail}')
+                          : (en ? 'Admin mode active' : 'অ্যাডমিন মোড সক্রিয়'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -856,11 +1011,14 @@ class _TipsScreenState extends State<TipsScreen>
                     onPressed: _signOutAdmin,
                     style: TextButton.styleFrom(
                       minimumSize: Size.zero,
-                      padding:
-                          EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
-                    child: Text('লগআউট', style: TextStyle(fontSize: 12)),
+                    child: Text(
+                      context.tr('লগআউট', 'Logout'),
+                      style: const TextStyle(fontSize: 12),
+                    ),
                   ),
                 ],
               ),
@@ -870,11 +1028,11 @@ class _TipsScreenState extends State<TipsScreen>
             controller: _publicSearchCtrl,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              hintText: 'টিপস খুঁজুন...',
+              hintText: context.tr('টিপস খুঁজুন...', 'Search tips...'),
               prefixIcon: Icon(Icons.search, color: p.textSecondary),
               suffixIcon: _publicSearchCtrl.text.isNotEmpty
                   ? IconButton(
-                      tooltip: 'মুছুন',
+                      tooltip: context.tr('মুছুন', 'Clear'),
                       icon: Icon(Icons.close, color: p.textMuted),
                       onPressed: () {
                         _publicSearchCtrl.clear();
@@ -884,28 +1042,65 @@ class _TipsScreenState extends State<TipsScreen>
                   : null,
             ),
           ),
-          SizedBox(height: 10),
+          const SizedBox(height: 10),
           SizedBox(
             height: 38,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: categories.length,
-              separatorBuilder: (_, __) => SizedBox(width: 8),
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
               itemBuilder: (_, idx) {
                 final cat = categories[idx];
                 return ChoiceChip(
-                  label: Text(cat),
+                  label: Text(AppText.categoryLabel(cat, isEnglish: en)),
                   selected: _publicCategory == cat,
                   onSelected: (_) => setState(() => _publicCategory = cat),
                 );
               },
             ),
           ),
-          if (updatedText.isNotEmpty ||
-              (_publicError != null && _publicTips.isNotEmpty)) ...[
-            SizedBox(height: 10),
+          const SizedBox(height: 14),
+
+          // ---------- Section 1: Daily Auto Tip (always 1 offline tip) ----------
+          if (showTodayTip) ...[
+            _sectionLabelRow(
+              p,
+              icon: Icons.auto_awesome_outlined,
+              label: context.tr('আজকের টিপস', "Today's Tip"),
+              badgeText: AppText.dateShort(
+                DateTime.now(),
+                isEnglish: en,
+              ),
+              accent: p.primary,
+              badgeBg: p.primaryLight,
+            ),
+            const SizedBox(height: 8),
+            _buildPublicTipCard(
+              p,
+              todayTip,
+              en,
+              isDailyFeatured: true,
+              allowAdminActions: false,
+            ),
+            const SizedBox(height: 18),
+          ],
+
+          // ---------- Section 2: Admin / Cloud Extra Tips ----------
+          _sectionLabelRow(
+            p,
+            icon: Icons.verified_outlined,
+            label: context.tr(
+              'অ্যাডমিনের বাড়তি টিপস',
+              'Extra Tips',
+            ),
+            badgeText: AppText.digits(extraTips.length, isEnglish: en),
+            accent: p.accentText,
+            badgeBg: p.accentLight,
+          ),
+          if (updatedText.isNotEmpty || _publicError != null) ...[
+            const SizedBox(height: 8),
             Container(
-              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 color: _publicError != null ? p.infoBg : p.primarySoft,
                 borderRadius: BorderRadius.circular(10),
@@ -919,22 +1114,21 @@ class _TipsScreenState extends State<TipsScreen>
                 children: [
                   Icon(
                     _publicError != null
-                        ? (_publicError!.contains('HTTP') ||
-                                _publicError!.contains('পড়তে সমস্যা')
-                            ? Icons.cloud_off_outlined
-                            : Icons.wifi_off_rounded)
+                        ? Icons.wifi_off_rounded
                         : (_publicFromCache
                             ? Icons.offline_pin_outlined
                             : Icons.cloud_done_outlined),
                     size: 16,
                     color: _publicError != null ? p.info : p.primaryDark,
                   ),
-                  SizedBox(width: 8),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       _publicError ??
                           (_publicFromCache
-                              ? 'অফলাইন ক্যাশ • $updatedText'
+                              ? (en
+                                  ? 'Offline cache • $updatedText'
+                                  : 'অফলাইন ক্যাশ • $updatedText')
                               : updatedText),
                       style: TextStyle(
                         fontSize: 12,
@@ -947,47 +1141,65 @@ class _TipsScreenState extends State<TipsScreen>
                       onPressed: () => _refreshPublicTips(),
                       style: TextButton.styleFrom(
                         minimumSize: Size.zero,
-                        padding:
-                            EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                       child: Text(
-                        'আবার চেষ্টা',
-                        style: TextStyle(fontSize: 12),
+                        context.tr('আবার চেষ্টা', 'Retry'),
+                        style: const TextStyle(fontSize: 12),
                       ),
                     ),
                 ],
               ),
             ),
           ],
-          SizedBox(height: 14),
+          const SizedBox(height: 10),
           if (_publicLoading)
             Padding(
-              padding: EdgeInsets.symmetric(vertical: 48),
+              padding: const EdgeInsets.symmetric(vertical: 28),
               child: Center(child: CircularProgressIndicator(color: p.primary)),
             )
           else if (_publicTips.isEmpty)
             EmptyStateCard(
-              icon: Icons.cloud_off_outlined,
-              title: _publicError != null
-                  ? 'টিপস লোড করা যায়নি'
-                  : 'এখনো কোনো পাবলিক টিপস নেই',
-              subtitle: _publicError ??
-                  'টেনে রিফ্রেশ করুন অথবা পরে আবার চেষ্টা করুন।',
-              actionLabel: 'আবার চেষ্টা করুন',
+              icon: Icons.verified_outlined,
+              title: context.tr(
+                'এখনো কোনো বাড়তি টিপস নেই',
+                'No extra tips yet',
+              ),
+              subtitle: context.tr(
+                'অ্যাডমিন নতুন টিপস প্রকাশ করলে এখানে দেখা যাবে। আজকের অটো-টিপস উপরেই থাকছে।',
+                'Admin-published tips will appear here. Today\'s auto tip stays safely above.',
+              ),
+              actionLabel: context.tr('রিফ্রেশ করুন', 'Refresh'),
               onAction: () => _refreshPublicTips(),
             )
-          else if (filtered.isEmpty)
+          else if (extraTips.isEmpty && !showTodayTip)
             EmptyStateCard(
               icon: Icons.search_off_outlined,
-              title: 'কোনো টিপস পাওয়া যায়নি',
-              subtitle: 'অন্য শব্দ দিয়ে খুঁজুন বা "সব" ক্যাটাগরি বেছে নিন।',
+              title: context.tr('কোনো টিপস পাওয়া যায়নি', 'No matching tips'),
+              subtitle: context.tr(
+                'অন্য শব্দ দিয়ে খুঁজুন বা "সব" ক্যাটাগরি বেছে নিন।',
+                'Try another search term or select "All".',
+              ),
+            )
+          else if (extraTips.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Text(
+                context.tr(
+                  'এই ফিল্টারে কোনো বাড়তি টিপস পাওয়া যায়নি।',
+                  'No extra tips match this filter.',
+                ),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13, color: p.textMuted),
+              ),
             )
           else
-            ...filtered.map(
+            ...extraTips.map(
               (tip) => Padding(
-                padding: EdgeInsets.only(bottom: 10),
-                child: _buildPublicTipCard(p, tip),
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _buildPublicTipCard(p, tip, en),
               ),
             ),
         ],
@@ -995,15 +1207,77 @@ class _TipsScreenState extends State<TipsScreen>
     );
   }
 
-  Widget _buildPublicTipCard(AppPalette p, PublicTip tip) {
+  Widget _sectionLabelRow(
+    AppPalette p, {
+    required IconData icon,
+    required String label,
+    required String badgeText,
+    required Color accent,
+    required Color badgeBg,
+  }) {
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: accent),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: p.textPrimary,
+            ),
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+          decoration: BoxDecoration(
+            color: badgeBg,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Text(
+            badgeText,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: accent,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPublicTipCard(
+    AppPalette p,
+    PublicTip tip,
+    bool en, {
+    bool isDailyFeatured = false,
+    bool allowAdminActions = true,
+  }) {
     final badgeColor = _categoryColor(p, tip.category);
     final badgeBg = _categoryBg(p, tip.category);
-    final parsedDate =
-        tip.date.isNotEmpty ? DateTime.tryParse(tip.date) : null;
+    final parsedDate = tip.date.isNotEmpty ? DateTime.tryParse(tip.date) : null;
+    final displayTitle = tip.localizedTitle(en);
+    final displayBody = tip.localizedBody(en);
+    final displayCategory = AppText.categoryLabel(tip.category, isEnglish: en);
+    final displayAuthor = en && tip.author == 'সোরিয়াসিস সহায়িকা টিম'
+        ? 'Psoriasis Care Team'
+        : tip.author;
 
     return Card(
+      color: isDailyFeatured ? p.primarySoft : p.surface,
+      shape: isDailyFeatured
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(
+                color: p.primary.withValues(alpha: 0.4),
+                width: 1.3,
+              ),
+            )
+          : null,
       child: Padding(
-        padding: EdgeInsets.all(15),
+        padding: const EdgeInsets.all(15),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1017,14 +1291,14 @@ class _TipsScreenState extends State<TipsScreen>
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Container(
-                        padding:
-                            EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 9, vertical: 3),
                         decoration: BoxDecoration(
                           color: badgeBg,
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
-                          tip.category,
+                          displayCategory,
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
@@ -1033,10 +1307,10 @@ class _TipsScreenState extends State<TipsScreen>
                         ),
                       ),
                       Container(
-                        padding:
-                            EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: tip.isAuto ? p.primarySoft : p.accentLight,
+                          color: tip.isAuto ? p.primaryLight : p.accentLight,
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
                             color: tip.isAuto
@@ -1054,9 +1328,9 @@ class _TipsScreenState extends State<TipsScreen>
                               size: 11,
                               color: tip.isAuto ? p.primaryDark : p.accentText,
                             ),
-                            SizedBox(width: 3),
+                            const SizedBox(width: 3),
                             Text(
-                              tip.sourceLabel,
+                              tip.localizedSourceLabel(en),
                               style: TextStyle(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w600,
@@ -1071,22 +1345,22 @@ class _TipsScreenState extends State<TipsScreen>
                   ),
                 ),
                 if (parsedDate != null) ...[
-                  SizedBox(width: 8),
+                  const SizedBox(width: 8),
                   Padding(
-                    padding: EdgeInsets.only(top: 3),
+                    padding: const EdgeInsets.only(top: 3),
                     child: Text(
-                      BnFormat.dateShort(parsedDate),
+                      AppText.dateShort(parsedDate, isEnglish: en),
                       style: TextStyle(fontSize: 11.5, color: p.textMuted),
                     ),
                   ),
                 ],
-                if (_isAdmin && tip.id.isNotEmpty) ...[
-                  SizedBox(width: 2),
+                if (allowAdminActions && _isAdmin && tip.id.isNotEmpty) ...[
+                  const SizedBox(width: 2),
                   PopupMenuButton<String>(
                     padding: EdgeInsets.zero,
                     iconSize: 20,
                     icon: Icon(Icons.more_vert, color: p.textSecondary),
-                    tooltip: 'অ্যাডমিন অপশন',
+                    tooltip: context.tr('অ্যাডমিন অপশন', 'Admin options'),
                     onSelected: (value) {
                       if (value == 'edit') {
                         _openAdminTipEditor(existing: tip);
@@ -1094,23 +1368,23 @@ class _TipsScreenState extends State<TipsScreen>
                         _deletePublicTip(tip);
                       }
                     },
-                    itemBuilder: (_) => const [
+                    itemBuilder: (_) => [
                       PopupMenuItem(
                         value: 'edit',
-                        child: Text('সম্পাদনা করুন'),
+                        child: Text(context.tr('সম্পাদনা করুন', 'Edit')),
                       ),
                       PopupMenuItem(
                         value: 'delete',
-                        child: Text('মুছে ফেলুন'),
+                        child: Text(context.tr('মুছে ফেলুন', 'Delete')),
                       ),
                     ],
                   ),
                 ],
               ],
             ),
-            SizedBox(height: 8),
+            const SizedBox(height: 8),
             Text(
-              tip.title,
+              displayTitle,
               style: TextStyle(
                 fontSize: 15.5,
                 fontWeight: FontWeight.w700,
@@ -1118,24 +1392,24 @@ class _TipsScreenState extends State<TipsScreen>
                 height: 1.35,
               ),
             ),
-            SizedBox(height: 5),
+            const SizedBox(height: 5),
             Text(
-              tip.content,
+              displayBody,
               style: TextStyle(
                 fontSize: 13.5,
                 color: p.textSecondary,
                 height: 1.5,
               ),
             ),
-            if (tip.author.isNotEmpty) ...[
-              SizedBox(height: 8),
+            if (displayAuthor.isNotEmpty) ...[
+              const SizedBox(height: 8),
               Row(
                 children: [
                   Icon(Icons.menu_book_outlined, size: 14, color: p.textMuted),
-                  SizedBox(width: 5),
+                  const SizedBox(width: 5),
                   Expanded(
                     child: Text(
-                      tip.author,
+                      displayAuthor,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -1154,22 +1428,22 @@ class _TipsScreenState extends State<TipsScreen>
     );
   }
 
-  Widget _buildMyNotesTab(AppPalette p) {
-    final filtered = _filteredNotes;
+  Widget _buildMyNotesTab(AppPalette p, bool en) {
+    final filtered = _filteredNotes(en);
     final categories = ['সব', ...AppConstants.noteCategories];
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(16, 12, 16, 88),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
       children: [
         TextField(
           controller: _noteSearchCtrl,
           onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
-            hintText: 'আমার নোট খুঁজুন...',
+            hintText: context.tr('আমার নোট খুঁজুন...', 'Search my notes...'),
             prefixIcon: Icon(Icons.search, color: p.textSecondary),
             suffixIcon: _noteSearchCtrl.text.isNotEmpty
                 ? IconButton(
-                    tooltip: 'মুছুন',
+                    tooltip: context.tr('মুছুন', 'Clear'),
                     icon: Icon(Icons.close, color: p.textMuted),
                     onPressed: () {
                       _noteSearchCtrl.clear();
@@ -1179,56 +1453,65 @@ class _TipsScreenState extends State<TipsScreen>
                 : null,
           ),
         ),
-        SizedBox(height: 10),
+        const SizedBox(height: 10),
         SizedBox(
           height: 38,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: categories.length,
-            separatorBuilder: (_, __) => SizedBox(width: 8),
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
             itemBuilder: (_, idx) {
               final cat = categories[idx];
               return ChoiceChip(
-                label: Text(cat),
+                label: Text(AppText.categoryLabel(cat, isEnglish: en)),
                 selected: _noteCategory == cat,
                 onSelected: (_) => setState(() => _noteCategory = cat),
               );
             },
           ),
         ),
-        SizedBox(height: 14),
+        const SizedBox(height: 14),
         if (_notesLoading)
           Padding(
-            padding: EdgeInsets.symmetric(vertical: 48),
+            padding: const EdgeInsets.symmetric(vertical: 48),
             child: Center(child: CircularProgressIndicator(color: p.primary)),
           )
         else if (_notes.isEmpty)
           EmptyStateCard(
             icon: Icons.sticky_note_2_outlined,
-            title: 'এখনো কোনো ব্যক্তিগত নোট নেই',
-            subtitle:
-                'আপনার জন্য উপকারী টিপস, ঘরোয়া যত্নের রুটিন বা ডাক্তারের সাথে আলোচনার প্রশ্ন লিখে রাখুন। এগুলো অফলাইনে ও Google Drive ব্যাকআপে সংরক্ষিত থাকবে।',
-            actionLabel: 'প্রথম নোট লিখুন',
+            title: context.tr(
+              'এখনো কোনো ব্যক্তিগত নোট নেই',
+              'No personal notes yet',
+            ),
+            subtitle: context.tr(
+              'আপনার জন্য উপকারী টিপস, ঘরোয়া যত্নের রুটিন বা ডাক্তারের সাথে আলোচনার প্রশ্ন লিখে রাখুন। এগুলো অফলাইনে ও Google Drive ব্যাকআপে সংরক্ষিত থাকবে এবং কখনোই স্বয়ংক্রিয়ভাবে অনুবাদ হবে না।',
+              'Save routines, observations, or questions for your doctor. Notes stay offline, are included in Google Drive backup, and are never auto-translated.',
+            ),
+            actionLabel: context.tr('প্রথম নোট লিখুন', 'Write First Note'),
             onAction: () => _openNoteEditor(),
           )
         else if (filtered.isEmpty)
           EmptyStateCard(
             icon: Icons.search_off_outlined,
-            title: 'মিল থাকা কোনো নোট নেই',
-            subtitle: 'অন্য শব্দ দিয়ে খুঁজুন বা ফিল্টার পরিবর্তন করুন।',
+            title: context.tr('মিল থাকা কোনো নোট নেই', 'No matching notes'),
+            subtitle: context.tr(
+              'অন্য শব্দ দিয়ে খুঁজুন বা ফিল্টার পরিবর্তন করুন।',
+              'Try a different search or filter.',
+            ),
           )
         else
           ...filtered.map(
             (note) => Padding(
-              padding: EdgeInsets.only(bottom: 10),
-              child: _buildPersonalNoteCard(p, note),
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _buildPersonalNoteCard(p, note, en),
             ),
           ),
       ],
     );
   }
 
-  Widget _buildPersonalNoteCard(AppPalette p, PersonalNote note) {
+  /// Personal notes are NEVER auto-translated; user text is shown verbatim.
+  Widget _buildPersonalNoteCard(AppPalette p, PersonalNote note, bool en) {
     final badgeColor = _categoryColor(p, note.category);
     final badgeBg = _categoryBg(p, note.category);
 
@@ -1236,27 +1519,29 @@ class _TipsScreenState extends State<TipsScreen>
       shape: note.isPinned
           ? RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: p.accent.withValues(alpha: 0.55), width: 1.2),
+              side: BorderSide(
+                  color: p.accent.withValues(alpha: 0.55), width: 1.2),
             )
           : null,
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () => _openNoteEditor(existing: note),
         child: Padding(
-          padding: EdgeInsets.fromLTRB(15, 13, 8, 13),
+          padding: const EdgeInsets.fromLTRB(15, 13, 8, 13),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
                   Container(
-                    padding: EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                     decoration: BoxDecoration(
                       color: badgeBg,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
-                      note.category,
+                      AppText.categoryLabel(note.category, isEnglish: en),
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
@@ -1265,9 +1550,10 @@ class _TipsScreenState extends State<TipsScreen>
                     ),
                   ),
                   if (note.isPinned) ...[
-                    SizedBox(width: 6),
+                    const SizedBox(width: 6),
                     Container(
-                      padding: EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 3),
                       decoration: BoxDecoration(
                         color: p.accentLight,
                         borderRadius: BorderRadius.circular(20),
@@ -1276,9 +1562,9 @@ class _TipsScreenState extends State<TipsScreen>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(Icons.push_pin, size: 12, color: p.accent),
-                          SizedBox(width: 3),
+                          const SizedBox(width: 3),
                           Text(
-                            'পিন করা',
+                            context.tr('পিন করা', 'Pinned'),
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
@@ -1289,9 +1575,11 @@ class _TipsScreenState extends State<TipsScreen>
                       ),
                     ),
                   ],
-                  Spacer(),
+                  const Spacer(),
                   IconButton(
-                    tooltip: note.isPinned ? 'পিন সরান' : 'পিন করুন',
+                    tooltip: note.isPinned
+                        ? context.tr('পিন সরান', 'Unpin')
+                        : context.tr('পিন করুন', 'Pin'),
                     visualDensity: VisualDensity.compact,
                     icon: Icon(
                       note.isPinned ? Icons.push_pin : Icons.push_pin_outlined,
@@ -1308,18 +1596,28 @@ class _TipsScreenState extends State<TipsScreen>
                       if (value == 'delete') _deleteNote(note);
                     },
                     itemBuilder: (_) => [
-                      PopupMenuItem(value: 'edit', child: Text('সম্পাদনা করুন')),
+                      PopupMenuItem(
+                        value: 'edit',
+                        child: Text(context.tr('সম্পাদনা করুন', 'Edit')),
+                      ),
                       PopupMenuItem(
                         value: 'pin',
-                        child: Text(note.isPinned ? 'পিন সরান' : 'পিন করুন'),
+                        child: Text(
+                          note.isPinned
+                              ? context.tr('পিন সরান', 'Unpin')
+                              : context.tr('পিন করুন', 'Pin'),
+                        ),
                       ),
-                      PopupMenuItem(value: 'delete', child: Text('মুছে ফেলুন')),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text(context.tr('মুছে ফেলুন', 'Delete')),
+                      ),
                     ],
                   ),
                 ],
               ),
               Padding(
-                padding: EdgeInsets.only(right: 8),
+                padding: const EdgeInsets.only(right: 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1332,7 +1630,7 @@ class _TipsScreenState extends State<TipsScreen>
                         height: 1.35,
                       ),
                     ),
-                    SizedBox(height: 5),
+                    const SizedBox(height: 5),
                     Text(
                       note.content,
                       style: TextStyle(
@@ -1341,9 +1639,11 @@ class _TipsScreenState extends State<TipsScreen>
                         height: 1.48,
                       ),
                     ),
-                    SizedBox(height: 8),
+                    const SizedBox(height: 8),
                     Text(
-                      'হালনাগাদ: ${BnFormat.relativeDate(note.updatedAt)}, ${BnFormat.time12(note.updatedAt.hour, note.updatedAt.minute)}',
+                      en
+                          ? 'Updated: ${AppText.relativeDate(note.updatedAt, isEnglish: true)}, ${AppText.time12(note.updatedAt.hour, note.updatedAt.minute, isEnglish: true)}'
+                          : 'হালনাগাদ: ${BnFormat.relativeDate(note.updatedAt)}, ${BnFormat.time12(note.updatedAt.hour, note.updatedAt.minute)}',
                       style: TextStyle(fontSize: 11.5, color: p.textMuted),
                     ),
                   ],
@@ -1411,11 +1711,15 @@ class _AuthorPublishHelperSheetState extends State<_AuthorPublishHelperSheet> {
 
   PublicTip _buildPreviewTip() {
     final author = _authorCtrl.text.trim();
+    final title = _titleCtrl.text.trim();
+    final body = _bodyCtrl.text.trim();
     return PublicTip(
       id: _generatedId,
       category: _selectedCategory,
-      title: _titleCtrl.text.trim(),
-      content: _bodyCtrl.text.trim(),
+      title: title,
+      content: body,
+      titleBn: title,
+      bodyBn: body,
       author: author.isEmpty ? _defaultAuthor : author,
       source: 'manual',
       date: _todayIso,
@@ -1434,14 +1738,21 @@ class _AuthorPublishHelperSheetState extends State<_AuthorPublishHelperSheet> {
   }
 
   Future<void> _copyJson() async {
+    final en = context.isEnglish;
     final titleEmpty = _titleCtrl.text.trim().isEmpty;
     final bodyEmpty = _bodyCtrl.text.trim().isEmpty;
     if (titleEmpty || bodyEmpty) {
       setState(() {
-        _titleError = titleEmpty ? 'টিপসের শিরোনাম লিখুন।' : null;
-        _bodyError = bodyEmpty ? 'টিপসের বিস্তারিত লিখুন।' : null;
+        _titleError = titleEmpty
+            ? (en ? 'Enter a title.' : 'টিপসের শিরোনাম লিখুন।')
+            : null;
+        _bodyError = bodyEmpty
+            ? (en ? 'Enter tip details.' : 'টিপসের বিস্তারিত লিখুন।')
+            : null;
         _copied = false;
-        _statusMessage = 'JSON কপি করার আগে শিরোনাম ও বিস্তারিত পূরণ করুন।';
+        _statusMessage = en
+            ? 'Fill in both title and details before copying JSON.'
+            : 'JSON কপি করার আগে শিরোনাম ও বিস্তারিত পূরণ করুন।';
         _statusIsError = true;
         _statusIsInfo = false;
       });
@@ -1452,8 +1763,9 @@ class _AuthorPublishHelperSheetState extends State<_AuthorPublishHelperSheet> {
     try {
       await Clipboard.setData(ClipboardData(text: jsonText));
       if (!mounted) return;
-      const msg =
-          'ফরম্যাট করা JSON কপি হয়েছে। GitHub এডিটরে public/tips.json-এর tips তালিকায় পেস্ট করুন।';
+      final msg = en
+          ? 'Formatted JSON copied. Paste it inside tips array in public/tips.json.'
+          : 'ফরম্যাট করা JSON কপি হয়েছে। GitHub এডিটরে public/tips.json-এর tips তালিকায় পেস্ট করুন।';
       setState(() {
         _copied = true;
         _statusMessage = msg;
@@ -1463,7 +1775,9 @@ class _AuthorPublishHelperSheetState extends State<_AuthorPublishHelperSheet> {
       widget.onShowFeedback(msg);
     } catch (_) {
       if (!mounted) return;
-      const errMsg = 'ক্লিপবোর্ডে JSON কপি করা যায়নি। আবার চেষ্টা করুন।';
+      final errMsg = en
+          ? 'Could not copy JSON to clipboard.'
+          : 'ক্লিপবোর্ডে JSON কপি করা যায়নি। আবার চেষ্টা করুন।';
       setState(() {
         _copied = false;
         _statusMessage = errMsg;
@@ -1475,12 +1789,17 @@ class _AuthorPublishHelperSheetState extends State<_AuthorPublishHelperSheet> {
   }
 
   Future<void> _openEditor() async {
+    final en = context.isEnglish;
     final launched = await widget.onOpenGitHubEditor();
     if (!mounted) return;
     setState(() {
       _statusMessage = launched
-          ? 'GitHub এডিটর খোলা হয়েছে—public/tips.json-এর tips তালিকায় কপি করা JSON পেস্ট করে কমিট করুন।'
-          : 'ব্রাউজার খোলা যায়নি—GitHub এডিট লিংক ক্লিপবোর্ডে কপি করা হয়েছে।';
+          ? (en
+              ? 'GitHub editor opened — paste the copied JSON into public/tips.json and commit.'
+              : 'GitHub এডিটর খোলা হয়েছে—public/tips.json-এর tips তালিকায় কপি করা JSON পেস্ট করে কমিট করুন।')
+          : (en
+              ? 'Browser could not open — GitHub link copied.'
+              : 'ব্রাউজার খোলা যায়নি—GitHub এডিট লিংক ক্লিপবোর্ডে কপি করা হয়েছে।');
       _statusIsError = false;
       _statusIsInfo = !launched;
     });
@@ -1489,6 +1808,7 @@ class _AuthorPublishHelperSheetState extends State<_AuthorPublishHelperSheet> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final en = context.isEnglish;
     final previewJson = _buildPreviewTip().toFormattedJson();
 
     return SafeArea(
@@ -1519,10 +1839,13 @@ class _AuthorPublishHelperSheetState extends State<_AuthorPublishHelperSheet> {
                       size: 22,
                     ),
                   ),
-                  SizedBox(width: 10),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'লেখকের টিপস তৈরি ও প্রকাশ',
+                      context.tr(
+                        'লেখকের টিপস তৈরি ও প্রকাশ',
+                        'Author JSON Helper',
+                      ),
                       style: TextStyle(
                         fontSize: 17.5,
                         fontWeight: FontWeight.w700,
@@ -1531,43 +1854,45 @@ class _AuthorPublishHelperSheetState extends State<_AuthorPublishHelperSheet> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'বন্ধ করুন',
+                    tooltip: context.tr('বন্ধ করুন', 'Close'),
                     onPressed: () => Navigator.of(context).pop(),
                     icon: Icon(Icons.close, color: p.textSecondary),
                   ),
                 ],
               ),
-              SizedBox(height: 6),
+              const SizedBox(height: 6),
               Text(
-                'কোনো টোকেন বা পাসওয়ার্ড অ্যাপে সংরক্ষিত থাকে না। টিপস লিখে JSON কপি করুন, তারপর GitHub ওয়েব এডিটরে public/tips.json-এ যোগ করে কমিট করুন।',
+                context.tr(
+                  'কোনো টোকেন বা পাসওয়ার্ড অ্যাপে সংরক্ষিত থাকে না। টিপস লিখে JSON কপি করুন, তারপর GitHub ওয়েব এডিটরে public/tips.json-এ যোগ করে কমিট করুন।',
+                  'No tokens or passwords are stored in the app. Copy the JSON and commit it to public/tips.json via GitHub.',
+                ),
                 style: TextStyle(
                   fontSize: 12.5,
                   color: p.textSecondary,
                   height: 1.4,
                 ),
               ),
-              SizedBox(height: 12),
+              const SizedBox(height: 12),
               TextField(
                 controller: _titleCtrl,
                 textInputAction: TextInputAction.next,
                 onChanged: (_) => _onFieldChanged(clearTitle: true),
                 decoration: InputDecoration(
-                  labelText: 'টিপসের শিরোনাম *',
-                  hintText: 'যেমন: বর্ষায় ত্বকের ভাঁজ শুষ্ক রাখুন',
+                  labelText: context.tr('টিপসের শিরোনাম *', 'Tip title *'),
                   errorText: _titleError,
                 ),
               ),
-              SizedBox(height: 10),
+              const SizedBox(height: 10),
               DropdownButtonFormField<String>(
                 value: _selectedCategory,
                 decoration: InputDecoration(
-                  labelText: 'ক্যাটাগরি',
+                  labelText: context.tr('ক্যাটাগরি', 'Category'),
                   prefixIcon: Icon(Icons.label_outline, color: p.primary),
                 ),
                 items: AppConstants.publicTipCategories
                     .map((cat) => DropdownMenuItem(
                           value: cat,
-                          child: Text(cat),
+                          child: Text(AppText.categoryLabel(cat, isEnglish: en)),
                         ))
                     .toList(),
                 onChanged: (val) {
@@ -1577,66 +1902,32 @@ class _AuthorPublishHelperSheetState extends State<_AuthorPublishHelperSheet> {
                   }
                 },
               ),
-              SizedBox(height: 10),
+              const SizedBox(height: 10),
               TextField(
                 controller: _bodyCtrl,
                 minLines: 3,
                 maxLines: 6,
                 onChanged: (_) => _onFieldChanged(clearBody: true),
                 decoration: InputDecoration(
-                  labelText: 'টিপসের বিস্তারিত *',
-                  hintText: 'সাধারণ সচেতনতামূলক পরামর্শ লিখুন...',
+                  labelText: context.tr('টিপসের বিস্তারিত *', 'Tip details *'),
                   alignLabelWithHint: true,
                   errorText: _bodyError,
                 ),
               ),
-              SizedBox(height: 10),
+              const SizedBox(height: 10),
               TextField(
                 controller: _authorCtrl,
                 onChanged: (_) => _onFieldChanged(),
                 decoration: InputDecoration(
-                  labelText: 'লেখকের নাম',
+                  labelText: context.tr('লেখকের নাম', 'Author'),
                   hintText: _defaultAuthor,
                   prefixIcon: Icon(Icons.person_outline, color: p.primary),
                 ),
               ),
-              SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'JSON প্রিভিউ (public/tips.json)',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: p.textSecondary,
-                      ),
-                    ),
-                  ),
-                  Container(
-                    padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: p.accentLight,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: p.accent.withValues(alpha: 0.3),
-                      ),
-                    ),
-                    child: Text(
-                      'লেখকের টিপস',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
-                        color: p.accentText,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: 6),
+              const SizedBox(height: 12),
               Container(
-                constraints: BoxConstraints(maxHeight: 190),
-                padding: EdgeInsets.all(10),
+                constraints: const BoxConstraints(maxHeight: 190),
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: p.primarySoft,
                   borderRadius: BorderRadius.circular(10),
@@ -1655,19 +1946,11 @@ class _AuthorPublishHelperSheetState extends State<_AuthorPublishHelperSheet> {
                   ),
                 ),
               ),
-              SizedBox(height: 6),
-              Text(
-                'কপি করা অবজেক্টটি public/tips.json-এর "tips": [ ... ] তালিকায় কমা (,) দিয়ে যুক্ত করুন।',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: p.textMuted,
-                  height: 1.35,
-                ),
-              ),
               if (_statusMessage != null) ...[
-                SizedBox(height: 10),
+                const SizedBox(height: 10),
                 Container(
-                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   decoration: BoxDecoration(
                     color: _statusIsError
                         ? p.severityHighBg
@@ -1680,49 +1963,36 @@ class _AuthorPublishHelperSheetState extends State<_AuthorPublishHelperSheet> {
                           .withValues(alpha: 0.35),
                     ),
                   ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        _statusIsError
-                            ? Icons.error_outline
-                            : (_statusIsInfo
-                                ? Icons.info_outline
-                                : Icons.check_circle_outline),
-                        size: 16,
-                        color: _statusIsError
-                            ? p.danger
-                            : (_statusIsInfo ? p.info : p.severityLow),
-                      ),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          _statusMessage!,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: p.textPrimary,
-                            height: 1.35,
-                          ),
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    _statusMessage!,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: p.textPrimary,
+                      height: 1.35,
+                    ),
                   ),
                 ),
               ],
-              SizedBox(height: 12),
+              const SizedBox(height: 12),
               ElevatedButton.icon(
                 onPressed: _copyJson,
                 icon: Icon(
                   _copied ? Icons.check_rounded : Icons.copy_outlined,
                   size: 19,
                 ),
-                label: Text(_copied ? 'JSON কপি হয়েছে' : 'JSON কপি করুন'),
+                label: Text(
+                  _copied
+                      ? context.tr('JSON কপি হয়েছে', 'JSON Copied')
+                      : context.tr('JSON কপি করুন', 'Copy JSON'),
+                ),
               ),
-              SizedBox(height: 8),
+              const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: _openEditor,
-                icon: Icon(Icons.open_in_new, size: 19),
-                label: Text('GitHub এডিটর খুলুন'),
+                icon: const Icon(Icons.open_in_new, size: 19),
+                label: Text(
+                  context.tr('GitHub এডিটর খুলুন', 'Open GitHub Editor'),
+                ),
               ),
             ],
           ),
@@ -1754,10 +2024,15 @@ class _AdminLoginDialogState extends State<_AdminLoginDialog> {
   }
 
   Future<void> _submit() async {
+    final en = context.isEnglish;
     final email = _emailCtrl.text.trim();
     final password = _passwordCtrl.text;
     if (email.isEmpty || password.isEmpty) {
-      setState(() => _error = 'ইমেইল ও পাসওয়ার্ড উভয়ই দিন।');
+      setState(
+        () => _error = en
+            ? 'Enter both email and password.'
+            : 'ইমেইল ও পাসওয়ার্ড উভয়ই দিন।',
+      );
       return;
     }
 
@@ -1788,8 +2063,8 @@ class _AdminLoginDialogState extends State<_AdminLoginDialog> {
       title: Row(
         children: [
           Icon(Icons.admin_panel_settings_outlined, color: p.primary),
-          SizedBox(width: 8),
-          const Expanded(child: Text('অ্যাডমিন লগইন')),
+          const SizedBox(width: 8),
+          Expanded(child: Text(context.tr('অ্যাডমিন লগইন', 'Admin Login'))),
         ],
       ),
       content: SingleChildScrollView(
@@ -1798,35 +2073,40 @@ class _AdminLoginDialogState extends State<_AdminLoginDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'সরাসরি সবার টিপস প্রকাশ, সম্পাদনা ও মুছতে অনুমোদিত Firebase অ্যাডমিন অ্যাকাউন্ট দিয়ে লগইন করুন।',
+              context.tr(
+                'সরাসরি অ্যাডমিনের বাড়তি টিপস প্রকাশ, সম্পাদনা ও মুছতে অনুমোদিত Firebase অ্যাডমিন অ্যাকাউন্ট দিয়ে লগইন করুন।',
+                'Sign in with an authorized Firebase admin account to publish, edit, or delete Extra Tips.',
+              ),
               style: TextStyle(
                 fontSize: 12.5,
                 color: p.textSecondary,
                 height: 1.4,
               ),
             ),
-            SizedBox(height: 14),
+            const SizedBox(height: 14),
             TextField(
               controller: _emailCtrl,
               enabled: !_submitting,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(
-                labelText: 'অ্যাডমিন ইমেইল',
-                prefixIcon: Icon(Icons.email_outlined),
+              decoration: InputDecoration(
+                labelText: context.tr('অ্যাডমিন ইমেইল', 'Admin email'),
+                prefixIcon: const Icon(Icons.email_outlined),
               ),
             ),
-            SizedBox(height: 10),
+            const SizedBox(height: 10),
             TextField(
               controller: _passwordCtrl,
               enabled: !_submitting,
               obscureText: _obscurePassword,
               onSubmitted: (_) => _submitting ? null : _submit(),
               decoration: InputDecoration(
-                labelText: 'পাসওয়ার্ড',
+                labelText: context.tr('পাসওয়ার্ড', 'Password'),
                 prefixIcon: const Icon(Icons.lock_outline),
                 suffixIcon: IconButton(
-                  tooltip: _obscurePassword ? 'পাসওয়ার্ড দেখুন' : 'লুকান',
+                  tooltip: _obscurePassword
+                      ? context.tr('পাসওয়ার্ড দেখুন', 'Show password')
+                      : context.tr('লুকান', 'Hide'),
                   icon: Icon(
                     _obscurePassword
                         ? Icons.visibility_outlined
@@ -1838,7 +2118,7 @@ class _AdminLoginDialogState extends State<_AdminLoginDialog> {
               ),
             ),
             if (_error != null) ...[
-              SizedBox(height: 10),
+              const SizedBox(height: 10),
               Container(
                 padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
                 decoration: BoxDecoration(
@@ -1865,7 +2145,7 @@ class _AdminLoginDialogState extends State<_AdminLoginDialog> {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'এরর কপি করুন',
+                      tooltip: context.tr('এরর কপি করুন', 'Copy error'),
                       visualDensity: VisualDensity.compact,
                       constraints:
                           const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -1879,6 +2159,10 @@ class _AdminLoginDialogState extends State<_AdminLoginDialog> {
                         final msg = _error;
                         if (msg == null || msg.isEmpty) return;
                         final messenger = ScaffoldMessenger.of(context);
+                        final copiedLabel = context.tr(
+                          'এরর বার্তা কপি হয়েছে।',
+                          'Error message copied.',
+                        );
                         await Clipboard.setData(ClipboardData(text: msg));
                         if (!mounted) return;
                         messenger
@@ -1887,7 +2171,7 @@ class _AdminLoginDialogState extends State<_AdminLoginDialog> {
                             SnackBar(
                               backgroundColor: p.snackBarBg,
                               content: Text(
-                                'এরর বার্তা কপি হয়েছে।',
+                                copiedLabel,
                                 style: TextStyle(color: p.snackBarFg),
                               ),
                             ),
@@ -1904,7 +2188,7 @@ class _AdminLoginDialogState extends State<_AdminLoginDialog> {
       actions: [
         TextButton(
           onPressed: _submitting ? null : () => Navigator.of(context).pop(false),
-          child: const Text('বাতিল'),
+          child: Text(context.tr('বাতিল', 'Cancel')),
         ),
         ElevatedButton(
           onPressed: _submitting ? null : _submit,
@@ -1917,7 +2201,7 @@ class _AdminLoginDialogState extends State<_AdminLoginDialog> {
                     color: p.onPrimary,
                   ),
                 )
-              : const Text('লগইন করুন'),
+              : Text(context.tr('লগইন করুন', 'Login')),
         ),
       ],
     );
@@ -1936,12 +2220,16 @@ class _AdminTipEditorSheet extends StatefulWidget {
 class _AdminTipEditorSheetState extends State<_AdminTipEditorSheet> {
   static const String _defaultAuthor = 'সোরিয়াসিস সহায়িকা টিম';
 
-  late final TextEditingController _titleCtrl;
-  late final TextEditingController _contentCtrl;
+  late final TextEditingController _titleBnCtrl;
+  late final TextEditingController _bodyBnCtrl;
+  late final TextEditingController _titleEnCtrl;
+  late final TextEditingController _bodyEnCtrl;
   late final TextEditingController _authorCtrl;
   late String _category;
   bool _saving = false;
+  bool _translating = false;
   String? _error;
+  String? _translateNote;
 
   bool get _isEditing => widget.existing != null;
 
@@ -1949,8 +2237,10 @@ class _AdminTipEditorSheetState extends State<_AdminTipEditorSheet> {
   void initState() {
     super.initState();
     final e = widget.existing;
-    _titleCtrl = TextEditingController(text: e?.title ?? '');
-    _contentCtrl = TextEditingController(text: e?.content ?? '');
+    _titleBnCtrl = TextEditingController(text: e?.effectiveTitleBn ?? '');
+    _bodyBnCtrl = TextEditingController(text: e?.effectiveBodyBn ?? '');
+    _titleEnCtrl = TextEditingController(text: e?.titleEn ?? '');
+    _bodyEnCtrl = TextEditingController(text: e?.bodyEn ?? '');
     _authorCtrl = TextEditingController(
       text: (e?.author.isNotEmpty ?? false) ? e!.author : _defaultAuthor,
     );
@@ -1962,18 +2252,85 @@ class _AdminTipEditorSheetState extends State<_AdminTipEditorSheet> {
 
   @override
   void dispose() {
-    _titleCtrl.dispose();
-    _contentCtrl.dispose();
+    _titleBnCtrl.dispose();
+    _bodyBnCtrl.dispose();
+    _titleEnCtrl.dispose();
+    _bodyEnCtrl.dispose();
     _authorCtrl.dispose();
     super.dispose();
   }
 
+  Future<void> _translateToEn() async {
+    final en = context.isEnglish;
+    final bnTitle = _titleBnCtrl.text.trim();
+    final bnBody = _bodyBnCtrl.text.trim();
+    if (bnTitle.isEmpty && bnBody.isEmpty) {
+      setState(() {
+        _error = en
+            ? 'Enter Bengali title or details first before translating.'
+            : 'অনুবাদের আগে বাংলা শিরোনাম বা বিস্তারিত লিখুন।';
+        _translateNote = null;
+      });
+      return;
+    }
+
+    setState(() {
+      _translating = true;
+      _error = null;
+      _translateNote = null;
+    });
+
+    try {
+      String? translatedTitle;
+      String? translatedBody;
+      if (bnTitle.isNotEmpty) {
+        translatedTitle =
+            await DraftTranslatorService.instance.translateBnToEn(bnTitle);
+      }
+      if (bnBody.isNotEmpty) {
+        translatedBody =
+            await DraftTranslatorService.instance.translateBnToEn(bnBody);
+      }
+      if (!mounted) return;
+      setState(() {
+        if (translatedTitle != null) _titleEnCtrl.text = translatedTitle;
+        if (translatedBody != null) _bodyEnCtrl.text = translatedBody;
+        _translateNote = en
+            ? 'Draft English translation inserted. Please review and edit before saving.'
+            : 'ইংরেজি খসড়া অনুবাদ বসানো হয়েছে। প্রকাশের আগে নিজে দেখে প্রয়োজনে এডিট করুন।';
+        _translating = false;
+      });
+    } on DraftTranslationException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.message;
+        _translating = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = en
+            ? 'Translation failed. You can enter English text manually.'
+            : 'অনুবাদ করা যায়নি। চাইলে নিজে ইংরেজি লিখুন।';
+        _translating = false;
+      });
+    }
+  }
+
   Future<void> _save() async {
-    final title = _titleCtrl.text.trim();
-    final content = _contentCtrl.text.trim();
+    final en = context.isEnglish;
+    final titleBn = _titleBnCtrl.text.trim();
+    final bodyBn = _bodyBnCtrl.text.trim();
+    final titleEn = _titleEnCtrl.text.trim();
+    final bodyEn = _bodyEnCtrl.text.trim();
     final author = _authorCtrl.text.trim();
-    if (title.isEmpty || content.isEmpty) {
-      setState(() => _error = 'টিপসের শিরোনাম ও বিস্তারিত উভয়ই লিখুন।');
+
+    if (titleBn.isEmpty || bodyBn.isEmpty) {
+      setState(
+        () => _error = en
+            ? 'Enter both Bengali title and details.'
+            : 'বাংলা শিরোনাম ও বিস্তারিত উভয়ই লিখুন।',
+      );
       return;
     }
 
@@ -1986,8 +2343,12 @@ class _AdminTipEditorSheetState extends State<_AdminTipEditorSheet> {
       final todayIso = BnFormat.dateIso(DateTime.now());
       if (_isEditing) {
         final updated = widget.existing!.copyWith(
-          title: title,
-          content: content,
+          title: titleBn,
+          content: bodyBn,
+          titleBn: titleBn,
+          bodyBn: bodyBn,
+          titleEn: titleEn,
+          bodyEn: bodyEn,
           category: _category,
           author: author.isEmpty ? _defaultAuthor : author,
           date: widget.existing!.date.isNotEmpty
@@ -1997,8 +2358,10 @@ class _AdminTipEditorSheetState extends State<_AdminTipEditorSheet> {
         await FirebaseTipsService.instance.updateTip(updated);
       } else {
         await FirebaseTipsService.instance.publishTip(
-          title: title,
-          content: content,
+          title: titleBn,
+          content: bodyBn,
+          titleEn: titleEn,
+          bodyEn: bodyEn,
           category: _category,
           author: author.isEmpty ? _defaultAuthor : author,
           dateIso: todayIso,
@@ -2018,6 +2381,9 @@ class _AdminTipEditorSheetState extends State<_AdminTipEditorSheet> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final en = context.isEnglish;
+    final busy = _saving || _translating;
+
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(
@@ -2032,59 +2398,145 @@ class _AdminTipEditorSheetState extends State<_AdminTipEditorSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                _isEditing ? 'পাবলিক টিপস সম্পাদনা' : 'সরাসরি নতুন টিপস প্রকাশ',
+                _isEditing
+                    ? context.tr(
+                        'অ্যাডমিন টিপস সম্পাদনা',
+                        'Edit Extra Tip',
+                      )
+                    : context.tr(
+                        'নতুন অ্যাডমিন টিপস প্রকাশ',
+                        'Publish Extra Tip',
+                      ),
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                   color: p.textPrimary,
                 ),
               ),
-              SizedBox(height: 12),
+              const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
                 runSpacing: 6,
                 children: AppConstants.publicTipCategories.map((cat) {
                   return ChoiceChip(
-                    label: Text(cat),
+                    label: Text(AppText.categoryLabel(cat, isEnglish: en)),
                     selected: _category == cat,
-                    onSelected: _saving
+                    onSelected: busy
                         ? null
                         : (_) => setState(() => _category = cat),
                   );
                 }).toList(),
               ),
-              SizedBox(height: 12),
+              const SizedBox(height: 12),
               TextField(
-                controller: _titleCtrl,
-                enabled: !_saving,
+                controller: _titleBnCtrl,
+                enabled: !busy,
                 textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'শিরোনাম *',
-                  hintText: 'যেমন: শীতকালে ত্বকের আর্দ্রতা ধরে রাখুন',
+                decoration: InputDecoration(
+                  labelText: context.tr(
+                    'শিরোনাম (বাংলা) *',
+                    'Title (Bengali / title_bn) *',
+                  ),
+                  hintText: 'যেমন: গোসলের পরপরই ময়েশ্চারাইজার লাগান',
                 ),
               ),
-              SizedBox(height: 12),
+              const SizedBox(height: 10),
               TextField(
-                controller: _contentCtrl,
-                enabled: !_saving,
-                minLines: 4,
-                maxLines: 8,
-                decoration: const InputDecoration(
-                  labelText: 'বিস্তারিত টিপস *',
+                controller: _bodyBnCtrl,
+                enabled: !busy,
+                minLines: 3,
+                maxLines: 6,
+                decoration: InputDecoration(
+                  labelText: context.tr(
+                    'বিস্তারিত (বাংলা) *',
+                    'Details (Bengali / body_bn) *',
+                  ),
                   hintText: 'সাধারণ ও নিরাপদ পরিচর্যার পরামর্শ লিখুন...',
                   alignLabelWithHint: true,
                 ),
               ),
-              SizedBox(height: 12),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: busy ? null : _translateToEn,
+                icon: _translating
+                    ? SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: p.primary,
+                        ),
+                      )
+                    : const Icon(Icons.translate_rounded, size: 18),
+                label: Text(
+                  _translating
+                      ? context.tr('অনুবাদ হচ্ছে...', 'Translating...')
+                      : 'Translate to EN',
+                ),
+              ),
+              if (_translateNote != null) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: p.primarySoft,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: p.primary.withValues(alpha: 0.25),
+                    ),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.info_outline, size: 16, color: p.primaryDark),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          _translateNote!,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: p.textPrimary,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 10),
+              TextField(
+                controller: _titleEnCtrl,
+                enabled: !busy,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                  labelText: 'Title (English / title_en)',
+                  hintText: 'Optional draft English title',
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _bodyEnCtrl,
+                enabled: !busy,
+                minLines: 3,
+                maxLines: 6,
+                decoration: const InputDecoration(
+                  labelText: 'Details (English / body_en)',
+                  hintText: 'Optional draft English body (falls back to Bengali if empty)',
+                  alignLabelWithHint: true,
+                ),
+              ),
+              const SizedBox(height: 10),
               TextField(
                 controller: _authorCtrl,
-                enabled: !_saving,
-                decoration: const InputDecoration(
-                  labelText: 'লেখক / উৎস',
+                enabled: !busy,
+                decoration: InputDecoration(
+                  labelText: context.tr('লেখক / উৎস', 'Author / Source'),
                 ),
               ),
               if (_error != null) ...[
-                SizedBox(height: 10),
+                const SizedBox(height: 10),
                 Text(
                   _error!,
                   style: TextStyle(
@@ -2094,9 +2546,9 @@ class _AdminTipEditorSheetState extends State<_AdminTipEditorSheet> {
                   ),
                 ),
               ],
-              SizedBox(height: 14),
+              const SizedBox(height: 14),
               ElevatedButton.icon(
-                onPressed: _saving ? null : _save,
+                onPressed: busy ? null : _save,
                 icon: _saving
                     ? SizedBox(
                         width: 18,
@@ -2108,7 +2560,12 @@ class _AdminTipEditorSheetState extends State<_AdminTipEditorSheet> {
                       )
                     : Icon(_isEditing ? Icons.save_outlined : Icons.publish),
                 label: Text(
-                  _isEditing ? 'আপডেট প্রকাশ করুন' : 'সবার টিপসে প্রকাশ করুন',
+                  _isEditing
+                      ? context.tr('আপডেট প্রকাশ করুন', 'Save & Update Tip')
+                      : context.tr(
+                          'বাড়তি টিপসে প্রকাশ করুন',
+                          'Publish Extra Tip',
+                        ),
                 ),
               ),
             ],

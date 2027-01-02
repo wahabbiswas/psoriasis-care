@@ -5,8 +5,9 @@ import '../../services/google_drive_backup_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/settings_service.dart';
 import '../../theme/app_theme.dart';
-import '../../utils/bengali_format.dart';
+import '../../utils/app_strings.dart';
 import '../../utils/constants.dart';
+import '../../widgets/language_picker_sheet.dart';
 import '../disclaimer_screen.dart';
 import '../export/pdf_export_screen.dart';
 import '../guide/care_guide_screen.dart';
@@ -32,6 +33,8 @@ class _MoreScreenState extends State<MoreScreen> {
     _restoreGoogleSessionSilently();
   }
 
+  bool get _isEn => SettingsService.instance.isEnglish;
+
   Future<void> _restoreGoogleSessionSilently() async {
     final account = await GoogleDriveBackupService.instance.trySilentSignIn();
     if (account != null && mounted) {
@@ -39,22 +42,26 @@ class _MoreScreenState extends State<MoreScreen> {
     }
   }
 
-  String _formatSize(int bytes) {
-    if (bytes <= 0) return '০ KB';
+  String _formatSize(int bytes, {required bool isEn}) {
+    if (bytes <= 0) return isEn ? '0 KB' : '০ KB';
     final kb = bytes / 1024;
-    if (kb < 1024) return '${BnFormat.decimal(kb, decimals: 0)} KB';
+    if (kb < 1024) {
+      return '${AppText.decimal(kb, decimals: 0, isEnglish: isEn)} KB';
+    }
     final mb = kb / 1024;
-    return '${BnFormat.decimal(mb, decimals: 2)} MB';
+    return '${AppText.decimal(mb, decimals: 2, isEnglish: isEn)} MB';
   }
 
-  String _themeModeLabel(ThemeMode mode) {
+  String _themeModeLabel(ThemeMode mode, {required bool isEn}) {
     switch (mode) {
       case ThemeMode.light:
-        return 'হালকা মোড চালু আছে';
+        return isEn ? 'Light mode is active' : 'হালকা মোড চালু আছে';
       case ThemeMode.dark:
-        return 'ডার্ক মোড চালু আছে';
+        return isEn ? 'Dark mode is active' : 'ডার্ক মোড চালু আছে';
       case ThemeMode.system:
-        return 'ডিভাইসের থিম অনুযায়ী স্বয়ংক্রিয়';
+        return isEn
+            ? 'Follows device theme automatically'
+            : 'ডিভাইসের থিম অনুযায়ী স্বয়ংক্রিয়';
     }
   }
 
@@ -69,16 +76,16 @@ class _MoreScreenState extends State<MoreScreen> {
     }
   }
 
-  String _backupFrequencyLabel(int days) {
+  String _backupFrequencyLabel(int days, {required bool isEn}) {
     switch (days) {
       case 1:
-        return 'প্রতিদিন';
+        return isEn ? 'Daily' : 'প্রতিদিন';
       case 3:
-        return 'প্রতি ৩ দিন';
+        return isEn ? 'Every 3 days' : 'প্রতি ৩ দিন';
       case 30:
-        return 'মাসিক';
+        return isEn ? 'Monthly' : 'মাসিক';
       default:
-        return 'সাপ্তাহিক';
+        return isEn ? 'Weekly' : 'সাপ্তাহিক';
     }
   }
 
@@ -101,6 +108,11 @@ class _MoreScreenState extends State<MoreScreen> {
 
   Future<void> _setThemeMode(ThemeMode mode) async {
     await SettingsService.instance.setThemeMode(mode);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _setLanguage(String code) async {
+    await SettingsService.instance.setLanguage(code);
     if (mounted) setState(() {});
   }
 
@@ -132,9 +144,12 @@ class _MoreScreenState extends State<MoreScreen> {
   }
 
   Future<void> _signInWithGoogle() async {
+    final isEn = _isEn;
     setState(() {
       _cloudBusy = true;
-      _cloudStatusText = 'Gmail অ্যাকাউন্ট সংযোগ হচ্ছে...';
+      _cloudStatusText = isEn
+          ? 'Connecting Gmail account...'
+          : 'Gmail অ্যাকাউন্ট সংযোগ হচ্ছে...';
     });
     try {
       final account = await GoogleDriveBackupService.instance.signIn();
@@ -144,12 +159,21 @@ class _MoreScreenState extends State<MoreScreen> {
           await SettingsService.instance.setUserName(account.displayName!);
           widget.onDataChanged?.call();
         }
-        _showSnack('সফলভাবে লগইন হয়েছে: ${account.email}');
+        _showSnack(
+          isEn
+              ? 'Signed in successfully: ${account.email}'
+              : 'সফলভাবে লগইন হয়েছে: ${account.email}',
+        );
       }
     } on DriveBackupException catch (e) {
       _showSnack(e.message, isError: true);
     } catch (_) {
-      _showSnack('Gmail লগইন করা যায়নি। আবার চেষ্টা করুন।', isError: true);
+      _showSnack(
+        isEn
+            ? 'Could not sign in with Gmail. Please try again.'
+            : 'Gmail লগইন করা যায়নি। আবার চেষ্টা করুন।',
+        isError: true,
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -161,21 +185,25 @@ class _MoreScreenState extends State<MoreScreen> {
   }
 
   Future<void> _signOutGoogle() async {
+    final isEn = _isEn;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('লগআউট করবেন?'),
+        title: Text(ctx.tr('লগআউট করবেন?', 'Sign out?')),
         content: Text(
-          'লগআউট করলে আপনার ফোনের সংরক্ষিত কোনো তথ্য মুছবে না। অ্যাপ আগের মতোই অফলাইনে চলবে।',
+          ctx.tr(
+            'লগআউট করলে আপনার ফোনের সংরক্ষিত কোনো তথ্য মুছবে না। অ্যাপ আগের মতোই অফলাইনে চলবে।',
+            'Signing out will not delete any data saved on your phone. The app continues working offline.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text('বাতিল'),
+            child: Text(ctx.tr('বাতিল', 'Cancel')),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('লগআউট'),
+            child: Text(ctx.tr('লগআউট', 'Sign out')),
           ),
         ],
       ),
@@ -183,34 +211,58 @@ class _MoreScreenState extends State<MoreScreen> {
     if (confirm != true) return;
     await GoogleDriveBackupService.instance.signOut();
     if (mounted) setState(() {});
-    _showSnack('Gmail অ্যাকাউন্ট থেকে লগআউট হয়েছে।');
+    _showSnack(
+      isEn
+          ? 'Signed out from Gmail account.'
+          : 'Gmail অ্যাকাউন্ট থেকে লগআউট হয়েছে।',
+    );
   }
 
   Future<void> _backupNow() async {
+    final isEn = _isEn;
     setState(() {
       _cloudBusy = true;
-      _cloudStatusText = 'ছবি কম্প্রেস ও Google Drive-এ ব্যাকআপ হচ্ছে...';
+      _cloudStatusText = isEn
+          ? 'Compressing photos & backing up to Google Drive...'
+          : 'ছবি কম্প্রেস ও Google Drive-এ ব্যাকআপ হচ্ছে...';
     });
     try {
       final summary = await GoogleDriveBackupService.instance.backupNow();
       final skippedNote = summary.skippedImages > 0
-          ? ' (${BnFormat.digits(summary.skippedImages)}টি অনুপস্থিত ছবি বাদ পড়েছে)'
+          ? (isEn
+              ? ' (${summary.skippedImages} missing photo(s) skipped)'
+              : ' (${AppText.digits(summary.skippedImages, isEnglish: false)}টি অনুপস্থিত ছবি বাদ পড়েছে)')
           : '';
-      _showSnack(
-        'ব্যাকআপ সম্পন্ন (${_formatSize(summary.sizeBytes)}): '
-        '${BnFormat.digits(summary.symptomsCount)} লক্ষণ, '
-        '${BnFormat.digits(summary.triggersCount)} ট্রিগার, '
-        '${BnFormat.digits(summary.medicationsCount)} ওষুধ, '
-        '${BnFormat.digits(summary.photosCount)} ছবি, '
-        '${BnFormat.digits(summary.prescriptionsCount)} প্রেসক্রিপশন ও '
-        '${BnFormat.digits(summary.personalNotesCount)} নোট$skippedNote।',
-      );
+      if (isEn) {
+        _showSnack(
+          'Backup complete (${_formatSize(summary.sizeBytes, isEn: true)}): '
+          '${summary.symptomsCount} symptoms, '
+          '${summary.triggersCount} triggers, '
+          '${summary.medicationsCount} meds, '
+          '${summary.photosCount} photos, '
+          '${summary.prescriptionsCount} prescriptions, '
+          '${summary.personalNotesCount} notes$skippedNote.',
+        );
+      } else {
+        _showSnack(
+          'ব্যাকআপ সম্পন্ন (${_formatSize(summary.sizeBytes, isEn: false)}): '
+          '${AppText.digits(summary.symptomsCount, isEnglish: false)} লক্ষণ, '
+          '${AppText.digits(summary.triggersCount, isEnglish: false)} ট্রিগার, '
+          '${AppText.digits(summary.medicationsCount, isEnglish: false)} ওষুধ, '
+          '${AppText.digits(summary.photosCount, isEnglish: false)} ছবি, '
+          '${AppText.digits(summary.prescriptionsCount, isEnglish: false)} প্রেসক্রিপশন ও '
+          '${AppText.digits(summary.personalNotesCount, isEnglish: false)} নোট$skippedNote।',
+        );
+      }
     } on DriveBackupException catch (e) {
       _showSnack(e.message, isError: true);
     } catch (e) {
       final msg = e.toString();
       final shortMsg = msg.length > 140 ? msg.substring(0, 140) : msg;
-      _showSnack('ব্যাকআপ ত্রুটি: $shortMsg', isError: true);
+      _showSnack(
+        isEn ? 'Backup error: $shortMsg' : 'ব্যাকআপ ত্রুটি: $shortMsg',
+        isError: true,
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -222,9 +274,12 @@ class _MoreScreenState extends State<MoreScreen> {
   }
 
   Future<void> _restoreFromCloud() async {
+    final isEn = _isEn;
     setState(() {
       _cloudBusy = true;
-      _cloudStatusText = 'Google Drive-এ ব্যাকআপ ও বিবরণ যাচাই হচ্ছে...';
+      _cloudStatusText = isEn
+          ? 'Checking backup details on Google Drive...'
+          : 'Google Drive-এ ব্যাকআপ ও বিবরণ যাচাই হচ্ছে...';
     });
 
     RemoteBackupPreview? preview;
@@ -247,7 +302,12 @@ class _MoreScreenState extends State<MoreScreen> {
           _cloudStatusText = '';
         });
       }
-      _showSnack('ক্লাউড ব্যাকআপ পরীক্ষা করা যায়নি।', isError: true);
+      _showSnack(
+        isEn
+            ? 'Could not check cloud backup.'
+            : 'ক্লাউড ব্যাকআপ পরীক্ষা করা যায়নি।',
+        isError: true,
+      );
       return;
     }
 
@@ -258,8 +318,12 @@ class _MoreScreenState extends State<MoreScreen> {
     });
 
     if (preview == null) {
-      _showSnack('আপনার Google Drive-এ এখনো কোনো ব্যাকআপ পাওয়া যায়নি।',
-          isError: true);
+      _showSnack(
+        isEn
+            ? 'No backup found in your Google Drive yet.'
+            : 'আপনার Google Drive-এ এখনো কোনো ব্যাকআপ পাওয়া যায়নি।',
+        isError: true,
+      );
       return;
     }
 
@@ -268,7 +332,9 @@ class _MoreScreenState extends State<MoreScreen> {
 
     setState(() {
       _cloudBusy = true;
-      _cloudStatusText = 'ক্লাউড থেকে তথ্য ও ছবি রিস্টোর হচ্ছে...';
+      _cloudStatusText = isEn
+          ? 'Restoring records & photos from cloud...'
+          : 'ক্লাউড থেকে তথ্য ও ছবি রিস্টোর হচ্ছে...';
     });
 
     try {
@@ -277,20 +343,36 @@ class _MoreScreenState extends State<MoreScreen> {
         preloadedModifiedTime: preview.modifiedTime,
       );
       widget.onDataChanged?.call();
-      _showSnack(
-        'রিস্টোর সম্পন্ন: '
-        '${BnFormat.digits(summary.symptomsCount)} লক্ষণ, '
-        '${BnFormat.digits(summary.triggersCount)} ট্রিগার, '
-        '${BnFormat.digits(summary.medicationsCount)} ওষুধ, '
-        '${BnFormat.digits(summary.photosCount)} ছবি, '
-        '${BnFormat.digits(summary.prescriptionsCount)} প্রেসক্রিপশন ও '
-        '${BnFormat.digits(summary.personalNotesCount)} নোট।',
-      );
+      if (isEn) {
+        _showSnack(
+          'Restore complete: '
+          '${summary.symptomsCount} symptoms, '
+          '${summary.triggersCount} triggers, '
+          '${summary.medicationsCount} meds, '
+          '${summary.photosCount} photos, '
+          '${summary.prescriptionsCount} prescriptions, '
+          '${summary.personalNotesCount} notes.',
+        );
+      } else {
+        _showSnack(
+          'রিস্টোর সম্পন্ন: '
+          '${AppText.digits(summary.symptomsCount, isEnglish: false)} লক্ষণ, '
+          '${AppText.digits(summary.triggersCount, isEnglish: false)} ট্রিগার, '
+          '${AppText.digits(summary.medicationsCount, isEnglish: false)} ওষুধ, '
+          '${AppText.digits(summary.photosCount, isEnglish: false)} ছবি, '
+          '${AppText.digits(summary.prescriptionsCount, isEnglish: false)} প্রেসক্রিপশন ও '
+          '${AppText.digits(summary.personalNotesCount, isEnglish: false)} নোট।',
+        );
+      }
     } on DriveBackupException catch (e) {
       _showSnack(e.message, isError: true);
     } catch (_) {
-      _showSnack('ক্লাউড থেকে রিস্টোর ব্যর্থ হয়েছে। আবার চেষ্টা করুন।',
-          isError: true);
+      _showSnack(
+        isEn
+            ? 'Cloud restore failed. Please try again.'
+            : 'ক্লাউড থেকে রিস্টোর ব্যর্থ হয়েছে। আবার চেষ্টা করুন।',
+        isError: true,
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -303,20 +385,29 @@ class _MoreScreenState extends State<MoreScreen> {
 
   Future<bool?> _showRestoreConfirmDialog(RemoteBackupPreview preview) {
     final dt = preview.displayTime;
-    final timeLabel = dt != null
-        ? '${BnFormat.dateFull(dt)} (${BnFormat.time12(dt.hour, dt.minute)})'
-        : 'অজানা সময়';
 
     return showDialog<bool>(
       context: context,
       builder: (ctx) {
         final p = ctx.palette;
+        final isEn = ctx.isEnglish;
+        final timeLabel = dt != null
+            ? '${AppText.dateFull(dt, isEnglish: isEn)} (${AppText.time12(dt.hour, dt.minute, isEnglish: isEn)})'
+            : ctx.tr('অজানা সময়', 'Unknown time');
+
         return AlertDialog(
           title: Row(
             children: [
               Icon(Icons.cloud_download_outlined, color: p.primary, size: 24),
-              SizedBox(width: 8),
-              Expanded(child: Text('ক্লাউড থেকে রিস্টোর করবেন?')),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  ctx.tr(
+                    'ক্লাউড থেকে রিস্টোর করবেন?',
+                    'Restore from cloud?',
+                  ),
+                ),
+              ),
             ],
           ),
           content: SingleChildScrollView(
@@ -326,7 +417,7 @@ class _MoreScreenState extends State<MoreScreen> {
               children: [
                 Container(
                   width: double.infinity,
-                  padding: EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: p.primarySoft,
                     borderRadius: BorderRadius.circular(12),
@@ -338,47 +429,79 @@ class _MoreScreenState extends State<MoreScreen> {
                       _metaLine(
                         p,
                         Icons.schedule_outlined,
-                        'ব্যাকআপের সময়',
+                        ctx.tr('ব্যাকআপের সময়', 'Backup time'),
                         timeLabel,
                       ),
-                      SizedBox(height: 6),
+                      const SizedBox(height: 6),
                       _metaLine(
                         p,
                         Icons.data_usage_outlined,
-                        'ফাইলের আকার',
-                        _formatSize(preview.sizeBytes),
+                        ctx.tr('ফাইলের আকার', 'File size'),
+                        _formatSize(preview.sizeBytes, isEn: isEn),
                       ),
-                      SizedBox(height: 10),
-                      Divider(height: 1),
-                      SizedBox(height: 10),
+                      const SizedBox(height: 10),
+                      const Divider(height: 1),
+                      const SizedBox(height: 10),
                       Text(
-                        'সংরক্ষিত আইটেম (মোট ${BnFormat.digits(preview.totalItems)}টি)',
+                        ctx.tr(
+                          'সংরক্ষিত আইটেম (মোট ${AppText.digits(preview.totalItems, isEnglish: false)}টি)',
+                          'Saved items (${preview.totalItems} total)',
+                        ),
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                           color: p.primaryDark,
                         ),
                       ),
-                      SizedBox(height: 8),
+                      const SizedBox(height: 8),
                       Wrap(
                         spacing: 6,
                         runSpacing: 6,
                         children: [
-                          _countBadge(p, 'লক্ষণ', preview.symptomsCount),
-                          _countBadge(p, 'ট্রিগার', preview.triggersCount),
-                          _countBadge(p, 'ওষুধ', preview.medicationsCount),
-                          _countBadge(p, 'ছবি', preview.photosCount),
                           _countBadge(
-                              p, 'প্রেসক্রিপশন', preview.prescriptionsCount),
-                          _countBadge(p, 'নোট', preview.personalNotesCount),
+                            p,
+                            ctx.tr('লক্ষণ', 'Symptoms'),
+                            preview.symptomsCount,
+                            isEn: isEn,
+                          ),
+                          _countBadge(
+                            p,
+                            ctx.tr('ট্রিগার', 'Triggers'),
+                            preview.triggersCount,
+                            isEn: isEn,
+                          ),
+                          _countBadge(
+                            p,
+                            ctx.tr('ওষুধ', 'Meds'),
+                            preview.medicationsCount,
+                            isEn: isEn,
+                          ),
+                          _countBadge(
+                            p,
+                            ctx.tr('ছবি', 'Photos'),
+                            preview.photosCount,
+                            isEn: isEn,
+                          ),
+                          _countBadge(
+                            p,
+                            ctx.tr('প্রেসক্রিপশন', 'Prescriptions'),
+                            preview.prescriptionsCount,
+                            isEn: isEn,
+                          ),
+                          _countBadge(
+                            p,
+                            ctx.tr('নোট', 'Notes'),
+                            preview.personalNotesCount,
+                            isEn: isEn,
+                          ),
                         ],
                       ),
                     ],
                   ),
                 ),
-                SizedBox(height: 12),
+                const SizedBox(height: 12),
                 Container(
-                  padding: EdgeInsets.all(10),
+                  padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     color: p.accentLight,
                     borderRadius: BorderRadius.circular(10),
@@ -389,10 +512,13 @@ class _MoreScreenState extends State<MoreScreen> {
                     children: [
                       Icon(Icons.warning_amber_rounded,
                           size: 18, color: p.accent),
-                      SizedBox(width: 8),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'রিস্টোর করলে ফোনের বর্তমান লক্ষণ, ট্রিগার, ওষুধ, ছবি, প্রেসক্রিপশন, ব্যক্তিগত নোট ও প্রোফাইল তথ্য এই ক্লাউড ব্যাকআপ দিয়ে প্রতিস্থাপিত হবে।',
+                          ctx.tr(
+                            'রিস্টোর করলে ফোনের বর্তমান লক্ষণ, ট্রিগার, ওষুধ, ছবি, প্রেসক্রিপশন, ব্যক্তিগত নোট ও প্রোফাইল তথ্য এই ক্লাউড ব্যাকআপ দিয়ে প্রতিস্থাপিত হবে।',
+                            'Restoring replaces current symptoms, triggers, medications, photos, prescriptions, personal notes, and profile info on this device with this cloud backup.',
+                          ),
                           style: TextStyle(
                             fontSize: 12.5,
                             color: p.accentText,
@@ -409,11 +535,11 @@ class _MoreScreenState extends State<MoreScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text('বাতিল'),
+              child: Text(ctx.tr('বাতিল', 'Cancel')),
             ),
             ElevatedButton(
               onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text('হ্যাঁ, রিস্টোর করুন'),
+              child: Text(ctx.tr('হ্যাঁ, রিস্টোর করুন', 'Yes, Restore')),
             ),
           ],
         );
@@ -426,7 +552,7 @@ class _MoreScreenState extends State<MoreScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(icon, size: 16, color: p.primaryDark),
-        SizedBox(width: 6),
+        const SizedBox(width: 6),
         Expanded(
           child: Text(
             '$label: $value',
@@ -442,16 +568,24 @@ class _MoreScreenState extends State<MoreScreen> {
     );
   }
 
-  Widget _countBadge(AppPalette p, String label, int count) {
+  Widget _countBadge(
+    AppPalette p,
+    String label,
+    int count, {
+    required bool isEn,
+  }) {
+    final text = isEn
+        ? '$label: $count'
+        : '$label: ${AppText.digits(count, isEnglish: false)}টি';
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
         color: p.surface,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: p.border),
       ),
       child: Text(
-        '$label: ${BnFormat.digits(count)}টি',
+        text,
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w600,
@@ -470,7 +604,7 @@ class _MoreScreenState extends State<MoreScreen> {
         final p = ctx.palette;
         return SafeArea(
           child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(20, 4, 20, 24),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -478,7 +612,7 @@ class _MoreScreenState extends State<MoreScreen> {
                 Row(
                   children: [
                     Container(
-                      padding: EdgeInsets.all(8),
+                      padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
                         color: p.primaryLight,
                         borderRadius: BorderRadius.circular(12),
@@ -486,10 +620,13 @@ class _MoreScreenState extends State<MoreScreen> {
                       child: Icon(Icons.privacy_tip_outlined,
                           color: p.primaryDark, size: 22),
                     ),
-                    SizedBox(width: 10),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'গোপনীয়তা ও ডেটা নীতি',
+                        ctx.tr(
+                          'গোপনীয়তা ও ডেটা নীতি',
+                          'Privacy & Data Policy',
+                        ),
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
@@ -499,32 +636,56 @@ class _MoreScreenState extends State<MoreScreen> {
                     ),
                   ],
                 ),
-                SizedBox(height: 14),
+                const SizedBox(height: 14),
                 _privacyPoint(
                   p,
                   Icons.phone_android_outlined,
-                  'ডিভাইসে অফলাইন সংরক্ষণ',
-                  'আপনার সব লক্ষণ, ট্রিগার, ওষুধ, ছবি, প্রেসক্রিপশন ও ব্যক্তিগত নোট ডিফল্টভাবে শুধু আপনার ফোনের SQLite ও Hive ডাটাবেসে সংরক্ষিত থাকে।',
+                  ctx.tr(
+                    'ডিভাইসে অফলাইন সংরক্ষণ',
+                    'Offline on-device storage',
+                  ),
+                  ctx.tr(
+                    'আপনার সব লক্ষণ, ট্রিগার, ওষুধ, ছবি, প্রেসক্রিপশন ও ব্যক্তিগত নোট ডিফল্টভাবে শুধু আপনার ফোনের SQLite ও Hive ডাটাবেসে সংরক্ষিত থাকে।',
+                    'All symptoms, triggers, medications, photos, prescriptions, and personal notes stay stored locally in SQLite & Hive by default.',
+                  ),
                 ),
                 _privacyPoint(
                   p,
                   Icons.cloud_done_outlined,
-                  'গোপন Google Drive ব্যাকআপ (appDataFolder)',
-                  'আপনি চাইলে নিজে Gmail লগইন করে ব্যাকআপ নিতে পারবেন। এই ফাইলটি আপনার Drive-এর appDataFolder-এ গোপনভাবে থাকে এবং অন্য কোনো অ্যাপ দেখতে পায় না।',
+                  ctx.tr(
+                    'গোপন Google Drive ব্যাকআপ (appDataFolder)',
+                    'Private Google Drive backup (appDataFolder)',
+                  ),
+                  ctx.tr(
+                    'আপনি চাইলে নিজে Gmail লগইন করে ব্যাকআপ নিতে পারবেন। এই ফাইলটি আপনার Drive-এর appDataFolder-এ গোপনভাবে থাকে এবং অন্য কোনো অ্যাপ দেখতে পায় না।',
+                    'Optionally sign in with Gmail to back up to your hidden Drive appDataFolder, inaccessible to other apps.',
+                  ),
                 ),
                 _privacyPoint(
                   p,
                   Icons.block_outlined,
-                  'কোনো থার্ড-পার্টি সার্ভার বা ট্র্যাকিং নেই',
-                  'অ্যাপটি কোনো Firebase, বিজ্ঞাপন নেটওয়ার্ক বা বিশ্লেষণমূলক ট্র্যাকিং সার্ভারে আপনার স্বাস্থ্য তথ্য পাঠায় না।',
+                  ctx.tr(
+                    'কোনো বিজ্ঞাপন বা ট্র্যাকিং নেই',
+                    'No ads or third-party tracking',
+                  ),
+                  ctx.tr(
+                    'অ্যাপটি কোনো বিজ্ঞাপন নেটওয়ার্ক বা বিশ্লেষণমূলক ট্র্যাকিং সার্ভারে আপনার ব্যক্তিগত স্বাস্থ্য তথ্য পাঠায় না।',
+                    'Your personal health records are never sent to advertising networks or analytics tracking servers.',
+                  ),
                 ),
                 _privacyPoint(
                   p,
                   Icons.manage_accounts_outlined,
-                  'সম্পূর্ণ নিয়ন্ত্রণ আপনার হাতে',
-                  'যেকোনো সময় রেকর্ড মুছে ফেলতে, PDF রিপোর্ট তৈরি করতে বা Gmail থেকে লগআউট করতে পারবেন।',
+                  ctx.tr(
+                    'সম্পূর্ণ নিয়ন্ত্রণ আপনার হাতে',
+                    'Full control in your hands',
+                  ),
+                  ctx.tr(
+                    'যেকোনো সময় রেকর্ড মুছে ফেলতে, PDF রিপোর্ট তৈরি করতে বা Gmail থেকে লগআউট করতে পারবেন।',
+                    'Delete records, export PDF reports, or sign out of Gmail at any time.',
+                  ),
                 ),
-                SizedBox(height: 10),
+                const SizedBox(height: 10),
                 Row(
                   children: [
                     Expanded(
@@ -538,14 +699,16 @@ class _MoreScreenState extends State<MoreScreen> {
                             ),
                           );
                         },
-                        icon: Icon(Icons.verified_user_outlined, size: 18),
-                        label: Text('চিকিৎসাগত সতর্কবার্তা'),
+                        icon: const Icon(Icons.verified_user_outlined, size: 18),
+                        label: Text(
+                          ctx.tr('চিকিৎসাগত সতর্কবার্তা', 'Medical Disclaimer'),
+                        ),
                       ),
                     ),
-                    SizedBox(width: 10),
+                    const SizedBox(width: 10),
                     ElevatedButton(
                       onPressed: () => Navigator.of(ctx).pop(),
-                      child: Text('বুঝেছি'),
+                      child: Text(ctx.tr('বুঝেছি', 'Got it')),
                     ),
                   ],
                 ),
@@ -564,12 +727,12 @@ class _MoreScreenState extends State<MoreScreen> {
     String description,
   ) {
     return Padding(
-      padding: EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, size: 20, color: p.primary),
-          SizedBox(width: 10),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -582,7 +745,7 @@ class _MoreScreenState extends State<MoreScreen> {
                     color: p.textPrimary,
                   ),
                 ),
-                SizedBox(height: 2),
+                const SizedBox(height: 2),
                 Text(
                   description,
                   style: TextStyle(
@@ -610,25 +773,34 @@ class _MoreScreenState extends State<MoreScreen> {
     final saved = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('ব্যক্তিগত তথ্য'),
+        title: Text(ctx.tr('ব্যক্তিগত তথ্য', 'Personal Info')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: nameCtrl,
-                decoration: InputDecoration(labelText: 'আপনার নাম'),
+                decoration: InputDecoration(
+                  labelText: ctx.tr('আপনার নাম', 'Your name'),
+                ),
               ),
-              SizedBox(height: 10),
+              const SizedBox(height: 10),
               TextField(
                 controller: doctorCtrl,
-                decoration: InputDecoration(labelText: 'নিয়মিত চিকিৎসকের নাম'),
+                decoration: InputDecoration(
+                  labelText: ctx.tr('নিয়মিত চিকিৎসকের নাম', 'Doctor name'),
+                ),
               ),
-              SizedBox(height: 10),
+              const SizedBox(height: 10),
               TextField(
                 controller: phoneCtrl,
                 keyboardType: TextInputType.phone,
-                decoration: InputDecoration(labelText: 'চিকিৎসকের ফোন / সিরিয়াল'),
+                decoration: InputDecoration(
+                  labelText: ctx.tr(
+                    'চিকিৎসকের ফোন / সিরিয়াল',
+                    'Doctor phone / appointment line',
+                  ),
+                ),
               ),
             ],
           ),
@@ -636,11 +808,11 @@ class _MoreScreenState extends State<MoreScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text('বাতিল'),
+            child: Text(ctx.tr('বাতিল', 'Cancel')),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('সংরক্ষণ'),
+            child: Text(ctx.tr('সংরক্ষণ', 'Save')),
           ),
         ],
       ),
@@ -691,11 +863,13 @@ class _MoreScreenState extends State<MoreScreen> {
 
     final primaryDisplayName = gName.isNotEmpty
         ? gName
-        : (userName.isNotEmpty ? userName : 'আপনার নাম যোগ করুন');
+        : (userName.isNotEmpty
+            ? userName
+            : context.tr('আপনার নাম যোগ করুন', 'Add your name'));
 
     return Card(
       child: Padding(
-        padding: EdgeInsets.all(16),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -710,7 +884,7 @@ class _MoreScreenState extends State<MoreScreen> {
                     size: 30,
                   ),
                 ),
-                SizedBox(width: 12),
+                const SizedBox(width: 12),
                 Expanded(
                   child: InkWell(
                     borderRadius: BorderRadius.circular(8),
@@ -741,8 +915,14 @@ class _MoreScreenState extends State<MoreScreen> {
                           ),
                         Text(
                           doctorName.isEmpty
-                              ? 'পিডিএফ রিপোর্টের জন্য নাম/চিকিৎসকের তথ্য যোগ করুন'
-                              : 'চিকিৎসক: $doctorName',
+                              ? context.tr(
+                                  'পিডিএফ রিপোর্টের জন্য নাম/চিকিৎসকের তথ্য যোগ করুন',
+                                  'Add name/doctor info for PDF reports',
+                                )
+                              : context.tr(
+                                  'চিকিৎসক: $doctorName',
+                                  'Doctor: $doctorName',
+                                ),
                           style: TextStyle(
                             fontSize: 12,
                             color: p.textSecondary,
@@ -755,28 +935,31 @@ class _MoreScreenState extends State<MoreScreen> {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'প্রোফাইল সম্পাদনা',
+                  tooltip: context.tr('প্রোফাইল সম্পাদনা', 'Edit profile'),
                   icon: Icon(Icons.edit_outlined, color: p.primary),
                   onPressed: _editProfile,
                 ),
                 if (signedIn)
                   IconButton(
-                    tooltip: 'লগআউট',
+                    tooltip: context.tr('লগআউট', 'Sign out'),
                     icon: Icon(Icons.logout, color: p.textSecondary),
                     onPressed: _cloudBusy ? null : _signOutGoogle,
                   ),
               ],
             ),
-            SizedBox(height: 14),
-            Divider(height: 1),
-            SizedBox(height: 14),
+            const SizedBox(height: 14),
+            const Divider(height: 1),
+            const SizedBox(height: 14),
             Row(
               children: [
                 Icon(Icons.cloud_done_outlined, size: 18, color: p.primaryDark),
-                SizedBox(width: 6),
+                const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    'ঐচ্ছিক Google Drive ব্যাকআপ (appDataFolder)',
+                    context.tr(
+                      'ঐচ্ছিক Google Drive ব্যাকআপ (appDataFolder)',
+                      'Optional Google Drive Backup (appDataFolder)',
+                    ),
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
@@ -787,9 +970,10 @@ class _MoreScreenState extends State<MoreScreen> {
               ],
             ),
             if (isOverdue) ...[
-              SizedBox(height: 8),
+              const SizedBox(height: 8),
               Container(
-                padding: EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                 decoration: BoxDecoration(
                   color: p.accentLight,
                   borderRadius: BorderRadius.circular(10),
@@ -798,12 +982,18 @@ class _MoreScreenState extends State<MoreScreen> {
                 child: Row(
                   children: [
                     Icon(Icons.schedule_outlined, size: 16, color: p.accent),
-                    SizedBox(width: 6),
+                    const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         lastBackup == null
-                            ? 'ব্যাকআপ রিমাইন্ডার চালু আছে — প্রথম ব্যাকআপ নিন।'
-                            : 'ব্যাকআপ নেওয়ার সময় হয়েছে (সর্বশেষ ব্যাকআপ: ${BnFormat.relativeDate(lastBackup)})।',
+                            ? context.tr(
+                                'ব্যাকআপ রিমাইন্ডার চালু আছে — প্রথম ব্যাকআপ নিন।',
+                                'Backup reminder is on — take your first backup.',
+                              )
+                            : context.tr(
+                                'ব্যাকআপ নেওয়ার সময় হয়েছে (সর্বশেষ ব্যাকআপ: ${AppText.relativeDate(lastBackup, isEnglish: false)})।',
+                                'Time to back up (last backup: ${AppText.relativeDate(lastBackup, isEnglish: true)}).',
+                              ),
                         style: TextStyle(
                           fontSize: 12.2,
                           fontWeight: FontWeight.w600,
@@ -815,13 +1005,22 @@ class _MoreScreenState extends State<MoreScreen> {
                 ),
               ),
             ],
-            SizedBox(height: 6),
+            const SizedBox(height: 6),
             Text(
               signedIn
                   ? (lastBackup != null
-                      ? 'সর্বশেষ ব্যাকআপ: ${BnFormat.dateFull(lastBackup)}, ${BnFormat.time12(lastBackup.hour, lastBackup.minute)} (${_formatSize(lastBackupSize)})'
-                      : 'এখনো কোনো ক্লাউড ব্যাকআপ নেওয়া হয়নি।')
-                  : 'লগইন ছাড়াই অ্যাপ সম্পূর্ণ অফলাইনে কাজ করে। চাইলে নিজের Gmail দিয়ে বিনামূল্যে গোপন Google Drive ব্যাকআপ রাখতে পারেন।',
+                      ? context.tr(
+                          'সর্বশেষ ব্যাকআপ: ${AppText.dateFull(lastBackup, isEnglish: false)}, ${AppText.time12(lastBackup.hour, lastBackup.minute, isEnglish: false)} (${_formatSize(lastBackupSize, isEn: false)})',
+                          'Last backup: ${AppText.dateFull(lastBackup, isEnglish: true)}, ${AppText.time12(lastBackup.hour, lastBackup.minute, isEnglish: true)} (${_formatSize(lastBackupSize, isEn: true)})',
+                        )
+                      : context.tr(
+                          'এখনো কোনো ক্লাউড ব্যাকআপ নেওয়া হয়নি।',
+                          'No cloud backup taken yet.',
+                        ))
+                  : context.tr(
+                      'লগইন ছাড়াই অ্যাপ সম্পূর্ণ অফলাইনে কাজ করে। চাইলে নিজের Gmail দিয়ে বিনামূল্যে গোপন Google Drive ব্যাকআপ রাখতে পারেন।',
+                      'The app works fully offline without sign-in. Optionally connect Gmail for free private Google Drive backup.',
+                    ),
               style: TextStyle(
                 fontSize: 12.5,
                 color: p.textSecondary,
@@ -829,7 +1028,7 @@ class _MoreScreenState extends State<MoreScreen> {
               ),
             ),
             if (_cloudBusy) ...[
-              SizedBox(height: 12),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   SizedBox(
@@ -840,7 +1039,7 @@ class _MoreScreenState extends State<MoreScreen> {
                       color: p.primary,
                     ),
                   ),
-                  SizedBox(width: 10),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       _cloudStatusText,
@@ -854,14 +1053,19 @@ class _MoreScreenState extends State<MoreScreen> {
                 ],
               ),
             ],
-            SizedBox(height: 12),
+            const SizedBox(height: 12),
             if (!signedIn)
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   onPressed: _cloudBusy ? null : _signInWithGoogle,
-                  icon: Icon(Icons.login_rounded, size: 20),
-                  label: Text('Gmail দিয়ে লগইন করুন'),
+                  icon: const Icon(Icons.login_rounded, size: 20),
+                  label: Text(
+                    context.tr(
+                      'Gmail দিয়ে লগইন করুন',
+                      'Sign in with Gmail',
+                    ),
+                  ),
                 ),
               )
             else
@@ -871,17 +1075,24 @@ class _MoreScreenState extends State<MoreScreen> {
                     width: double.infinity,
                     child: ElevatedButton.icon(
                       onPressed: _cloudBusy ? null : _backupNow,
-                      icon: Icon(Icons.cloud_upload_outlined, size: 20),
-                      label: Text('এখনই ব্যাকআপ নিন'),
+                      icon: const Icon(Icons.cloud_upload_outlined, size: 20),
+                      label: Text(
+                        context.tr('এখনই ব্যাকআপ নিন', 'Back up now'),
+                      ),
                     ),
                   ),
-                  SizedBox(height: 8),
+                  const SizedBox(height: 8),
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(
                       onPressed: _cloudBusy ? null : _restoreFromCloud,
-                      icon: Icon(Icons.cloud_download_outlined, size: 20),
-                      label: Text('ক্লাউড থেকে রিস্টোর করুন'),
+                      icon: const Icon(Icons.cloud_download_outlined, size: 20),
+                      label: Text(
+                        context.tr(
+                          'ক্লাউড থেকে রিস্টোর করুন',
+                          'Restore from cloud',
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -892,12 +1103,96 @@ class _MoreScreenState extends State<MoreScreen> {
     );
   }
 
-  Widget _buildThemeSelectorCard(AppPalette p) {
+  Widget _buildLanguageSelectorCard(AppPalette p, bool isEn) {
+    final currentLang = SettingsService.instance.languageCode;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => LanguagePickerSheet.show(context),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: p.primaryLight,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      Icons.language_rounded,
+                      color: p.primaryDark,
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          context.tr('ভাষা / Language', 'Language / ভাষা'),
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: p.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          isEn
+                              ? 'Currently showing English (en)'
+                              : 'বর্তমানে বাংলা (bn) চালু আছে',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: p.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right, color: p.textMuted),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(
+                    value: 'bn',
+                    label: Text('বাংলা'),
+                  ),
+                  ButtonSegment(
+                    value: 'en',
+                    label: Text('English'),
+                  ),
+                ],
+                selected: {currentLang},
+                onSelectionChanged: (selection) {
+                  if (selection.isNotEmpty) {
+                    _setLanguage(selection.first);
+                  }
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildThemeSelectorCard(AppPalette p, bool isEn) {
     final currentMode = SettingsService.instance.themeMode;
 
     return Card(
       child: Padding(
-        padding: EdgeInsets.fromLTRB(16, 14, 16, 16),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -916,13 +1211,13 @@ class _MoreScreenState extends State<MoreScreen> {
                     size: 22,
                   ),
                 ),
-                SizedBox(width: 12),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'অ্যাপের থিম',
+                        context.tr('অ্যাপের থিম', 'App Theme'),
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
@@ -930,7 +1225,7 @@ class _MoreScreenState extends State<MoreScreen> {
                         ),
                       ),
                       Text(
-                        _themeModeLabel(currentMode),
+                        _themeModeLabel(currentMode, isEn: isEn),
                         style: TextStyle(
                           fontSize: 12.5,
                           color: p.textSecondary,
@@ -941,26 +1236,26 @@ class _MoreScreenState extends State<MoreScreen> {
                 ),
               ],
             ),
-            SizedBox(height: 12),
+            const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
               child: SegmentedButton<ThemeMode>(
                 showSelectedIcon: false,
-                segments: const [
+                segments: [
                   ButtonSegment(
                     value: ThemeMode.system,
-                    icon: Icon(Icons.brightness_auto_outlined, size: 17),
-                    label: Text('সিস্টেম'),
+                    icon: const Icon(Icons.brightness_auto_outlined, size: 17),
+                    label: Text(context.tr('সিস্টেম', 'System')),
                   ),
                   ButtonSegment(
                     value: ThemeMode.light,
-                    icon: Icon(Icons.light_mode_outlined, size: 17),
-                    label: Text('হালকা'),
+                    icon: const Icon(Icons.light_mode_outlined, size: 17),
+                    label: Text(context.tr('হালকা', 'Light')),
                   ),
                   ButtonSegment(
                     value: ThemeMode.dark,
-                    icon: Icon(Icons.dark_mode_outlined, size: 17),
-                    label: Text('ডার্ক'),
+                    icon: const Icon(Icons.dark_mode_outlined, size: 17),
+                    label: Text(context.tr('ডার্ক', 'Dark')),
                   ),
                 ],
                 selected: {currentMode},
@@ -977,7 +1272,7 @@ class _MoreScreenState extends State<MoreScreen> {
     );
   }
 
-  Widget _buildSettingsCard(AppPalette p) {
+  Widget _buildSettingsCard(AppPalette p, bool isEn) {
     final notifEnabled = SettingsService.instance.notificationsEnabled;
     final backupReminderEnabled =
         SettingsService.instance.backupReminderEnabled;
@@ -990,24 +1285,27 @@ class _MoreScreenState extends State<MoreScreen> {
             secondary:
                 Icon(Icons.notifications_active_outlined, color: p.primary),
             title: Text(
-              'ওষুধের নোটিফিকেশন',
+              context.tr('ওষুধের নোটিফিকেশন', 'Medication Notifications'),
               style: TextStyle(
                 fontWeight: FontWeight.w600,
                 color: p.textPrimary,
               ),
             ),
             subtitle: Text(
-              'সব অফলাইন রিমাইন্ডার চালু/বন্ধ করুন',
+              context.tr(
+                'সব অফলাইন রিমাইন্ডার চালু/বন্ধ করুন',
+                'Turn all offline medication reminders on or off',
+              ),
               style: TextStyle(color: p.textSecondary),
             ),
             value: notifEnabled,
             onChanged: _toggleNotifications,
           ),
-          Divider(height: 1),
+          const Divider(height: 1),
           SwitchListTile(
             secondary: Icon(Icons.cloud_sync_outlined, color: p.primary),
             title: Text(
-              'ব্যাকআপ রিমাইন্ডার',
+              context.tr('ব্যাকআপ রিমাইন্ডার', 'Backup Reminder'),
               style: TextStyle(
                 fontWeight: FontWeight.w600,
                 color: p.textPrimary,
@@ -1015,8 +1313,14 @@ class _MoreScreenState extends State<MoreScreen> {
             ),
             subtitle: Text(
               backupReminderEnabled
-                  ? '${_backupFrequencyLabel(backupReminderDays)} ব্যাকআপ নেওয়ার কথা মনে করিয়ে দেবে'
-                  : 'নিয়মিত Google Drive ব্যাকআপের কথা মনে রাখুন',
+                  ? context.tr(
+                      '${_backupFrequencyLabel(backupReminderDays, isEn: false)} ব্যাকআপ নেওয়ার কথা মনে করিয়ে দেবে',
+                      'Reminds you ${_backupFrequencyLabel(backupReminderDays, isEn: true).toLowerCase()} to back up',
+                    )
+                  : context.tr(
+                      'নিয়মিত Google Drive ব্যাকআপের কথা মনে রাখুন',
+                      'Stay reminded to back up to Google Drive',
+                    ),
               style: TextStyle(color: p.textSecondary),
             ),
             value: backupReminderEnabled,
@@ -1024,26 +1328,26 @@ class _MoreScreenState extends State<MoreScreen> {
           ),
           if (backupReminderEnabled) ...[
             Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 14),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'রিমাইন্ডারের ব্যবধান',
+                    context.tr('রিমাইন্ডারের ব্যবধান', 'Reminder frequency'),
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                       color: p.textSecondary,
                     ),
                   ),
-                  SizedBox(height: 8),
+                  const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
                     runSpacing: 6,
                     children: SettingsService.backupReminderFrequencyOptions
                         .map((days) {
                       return ChoiceChip(
-                        label: Text(_backupFrequencyLabel(days)),
+                        label: Text(_backupFrequencyLabel(days, isEn: isEn)),
                         selected: backupReminderDays == days,
                         onSelected: (_) => _setBackupReminderDays(days),
                       );
@@ -1053,24 +1357,30 @@ class _MoreScreenState extends State<MoreScreen> {
               ),
             ),
           ],
-          Divider(height: 1),
+          const Divider(height: 1),
           _menuTile(
             p: p,
             icon: Icons.privacy_tip_outlined,
             iconBg: p.infoBg,
             iconColor: p.info,
-            title: 'গোপনীয়তা ও ডেটা নীতি',
-            subtitle: 'তথ্য কোথায় ও কীভাবে নিরাপদে সংরক্ষিত থাকে',
+            title: context.tr('গোপনীয়তা ও ডেটা নীতি', 'Privacy & Data Policy'),
+            subtitle: context.tr(
+              'তথ্য কোথায় ও কীভাবে নিরাপদে সংরক্ষিত থাকে',
+              'How and where your data is stored safely',
+            ),
             onTap: _showPrivacySheet,
           ),
-          Divider(height: 1),
+          const Divider(height: 1),
           _menuTile(
             p: p,
             icon: Icons.verified_user_outlined,
             iconBg: p.accentLight,
             iconColor: p.accent,
-            title: 'চিকিৎসাগত সতর্কবার্তা',
-            subtitle: 'গুরুত্বপূর্ণ ব্যবহার নির্দেশিকা ও সীমাবদ্ধতা',
+            title: context.tr('চিকিৎসাগত সতর্কবার্তা', 'Medical Disclaimer'),
+            subtitle: context.tr(
+              'গুরুত্বপূর্ণ ব্যবহার নির্দেশিকা ও সীমাবদ্ধতা',
+              'Important usage guidance and limitations',
+            ),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) => const DisclaimerScreen(isGate: false),
@@ -1085,14 +1395,17 @@ class _MoreScreenState extends State<MoreScreen> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final isEn = context.isEnglish;
 
     return Scaffold(
-      appBar: AppBar(title: Text('আরও সেবা ও সেটিংস')),
+      appBar: AppBar(
+        title: Text(context.tr('আরও সেবা ও সেটিংস', 'More & Settings')),
+      ),
       body: ListView(
-        padding: EdgeInsets.fromLTRB(16, 12, 16, 30),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 30),
         children: [
           _buildProfileAndCloudCard(p),
-          SizedBox(height: 16),
+          const SizedBox(height: 16),
           Card(
             child: Column(
               children: [
@@ -1101,47 +1414,64 @@ class _MoreScreenState extends State<MoreScreen> {
                   icon: Icons.bolt_outlined,
                   iconBg: p.severityModerateBg,
                   iconColor: p.severityModerate,
-                  title: 'ট্রিগার ডায়েরি',
-                  subtitle: 'ফ্লেয়ার-আপের কারণ ও বিশ্লেষণ',
+                  title: context.tr('ট্রিগার ডায়েরি', 'Trigger Diary'),
+                  subtitle: context.tr(
+                    'ফ্লেয়ার-আপের কারণ ও বিশ্লেষণ',
+                    'Track and analyze flare-up triggers',
+                  ),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
                         builder: (_) => const TriggerDiaryScreen()),
                   ),
                 ),
-                Divider(height: 1),
+                const Divider(height: 1),
                 _menuTile(
                   p: p,
                   icon: Icons.folder_shared_outlined,
                   iconBg: p.infoBg,
                   iconColor: p.info,
-                  title: 'প্রেসক্রিপশন ভল্ট',
-                  subtitle: 'সব প্রেসক্রিপশন ও পরবর্তী ভিজিট',
+                  title:
+                      context.tr('প্রেসক্রিপশন ভল্ট', 'Prescription Vault'),
+                  subtitle: context.tr(
+                    'সব প্রেসক্রিপশন ও পরবর্তী ভিজিট',
+                    'All prescriptions and follow-up visits',
+                  ),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => const PrescriptionVaultScreen(),
                     ),
                   ),
                 ),
-                Divider(height: 1),
+                const Divider(height: 1),
                 _menuTile(
                   p: p,
                   icon: Icons.picture_as_pdf_outlined,
                   iconBg: p.primaryLight,
                   iconColor: p.primary,
-                  title: 'পিডিএফ রিপোর্ট এক্সপোর্ট',
-                  subtitle: 'চিকিৎসককে দেখানোর জন্য বাংলা PDF',
+                  title:
+                      context.tr('পিডিএফ রিপোর্ট এক্সপোর্ট', 'Export PDF Report'),
+                  subtitle: context.tr(
+                    'চিকিৎসককে দেখানোর জন্য বাংলা PDF',
+                    'Printable Bengali PDF report for doctors',
+                  ),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const PdfExportScreen()),
                   ),
                 ),
-                Divider(height: 1),
+                const Divider(height: 1),
                 _menuTile(
                   p: p,
                   icon: Icons.menu_book_outlined,
                   iconBg: p.severityLowBg,
                   iconColor: p.severityLow,
-                  title: 'সোরিয়াসিস যত্ন নির্দেশিকা',
-                  subtitle: 'দৈনন্দিন ত্বকের যত্ন ও সতর্কতামূলক তথ্য',
+                  title: context.tr(
+                    'সোরিয়াসিস যত্ন নির্দেশিকা',
+                    'Psoriasis Care Guide',
+                  ),
+                  subtitle: context.tr(
+                    'দৈনন্দিন ত্বকের যত্ন ও সতর্কতামূলক তথ্য',
+                    'Daily skin care and warning signs',
+                  ),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const CareGuideScreen()),
                   ),
@@ -1149,13 +1479,15 @@ class _MoreScreenState extends State<MoreScreen> {
               ],
             ),
           ),
-          SizedBox(height: 16),
-          _buildThemeSelectorCard(p),
-          SizedBox(height: 16),
-          _buildSettingsCard(p),
-          SizedBox(height: 16),
+          const SizedBox(height: 16),
+          _buildLanguageSelectorCard(p, isEn),
+          const SizedBox(height: 16),
+          _buildThemeSelectorCard(p, isEn),
+          const SizedBox(height: 16),
+          _buildSettingsCard(p, isEn),
+          const SizedBox(height: 16),
           Container(
-            padding: EdgeInsets.all(16),
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: p.primarySoft,
               borderRadius: BorderRadius.circular(16),
@@ -1168,7 +1500,7 @@ class _MoreScreenState extends State<MoreScreen> {
                 Container(
                   width: 60,
                   height: 60,
-                  padding: EdgeInsets.all(4),
+                  padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
@@ -1182,7 +1514,7 @@ class _MoreScreenState extends State<MoreScreen> {
                     ),
                   ),
                 ),
-                SizedBox(height: 10),
+                const SizedBox(height: 10),
                 Text(
                   '${AppConstants.appNameBn} (${AppConstants.appNameEn})',
                   style: TextStyle(
@@ -1191,17 +1523,23 @@ class _MoreScreenState extends State<MoreScreen> {
                     color: p.primaryDark,
                   ),
                 ),
-                SizedBox(height: 2),
+                const SizedBox(height: 2),
                 Text(
-                  'সংস্করণ ${AppConstants.appVersion} • অফলাইন-ফার্স্ট ও ব্যক্তিগত',
+                  context.tr(
+                    'সংস্করণ ${AppConstants.appVersion} • অফলাইন-ফার্স্ট ও ব্যক্তিগত',
+                    'Version ${AppText.appVersion(isEnglish: true)} • Offline-first & Private',
+                  ),
                   style: TextStyle(
                     fontSize: 12.5,
                     color: p.textSecondary,
                   ),
                 ),
-                SizedBox(height: 6),
+                const SizedBox(height: 6),
                 Text(
-                  'আপনার সব তথ্য ডিফল্টভাবে SQLite ও Hive ডাটাবেসে আপনার ডিভাইসেই সংরক্ষিত থাকে। চাইলে আপনি নিজস্ব Gmail অ্যাকাউন্ট দিয়ে ব্যক্তিগত ও গোপন Google Drive (appDataFolder)-এ ব্যাকআপ ও রিস্টোর করতে পারবেন — কোনো Firebase বা আলাদা সার্ভার ব্যবহার করা হয় না।',
+                  context.tr(
+                    'আপনার সব ব্যক্তিগত তথ্য ডিফল্টভাবে SQLite ও Hive ডাটাবেসে আপনার ডিভাইসেই সংরক্ষিত থাকে। চাইলে নিজস্ব Gmail দিয়ে Google Drive (appDataFolder)-এ ব্যাকআপ ও রিস্টোর করতে পারবেন।',
+                    'All personal records stay stored locally in SQLite & Hive by default. Optionally back up and restore privately in your own Google Drive (appDataFolder).',
+                  ),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 12.5,
@@ -1209,7 +1547,7 @@ class _MoreScreenState extends State<MoreScreen> {
                     height: 1.45,
                   ),
                 ),
-                SizedBox(height: 10),
+                const SizedBox(height: 10),
                 Wrap(
                   alignment: WrapAlignment.center,
                   crossAxisAlignment: WrapCrossAlignment.center,
@@ -1219,13 +1557,13 @@ class _MoreScreenState extends State<MoreScreen> {
                       onPressed: _showPrivacySheet,
                       style: TextButton.styleFrom(
                         minimumSize: Size.zero,
-                        padding:
-                            EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                       child: Text(
-                        'গোপনীয়তা নীতি',
-                        style: TextStyle(fontSize: 12.5),
+                        context.tr('গোপনীয়তা নীতি', 'Privacy Policy'),
+                        style: const TextStyle(fontSize: 12.5),
                       ),
                     ),
                     Text('•', style: TextStyle(color: p.textMuted)),
@@ -1237,13 +1575,13 @@ class _MoreScreenState extends State<MoreScreen> {
                       ),
                       style: TextButton.styleFrom(
                         minimumSize: Size.zero,
-                        padding:
-                            EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                       child: Text(
-                        'চিকিৎসাগত সতর্কবার্তা',
-                        style: TextStyle(fontSize: 12.5),
+                        context.tr('চিকিৎসাগত সতর্কবার্তা', 'Medical Disclaimer'),
+                        style: const TextStyle(fontSize: 12.5),
                       ),
                     ),
                   ],

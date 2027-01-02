@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/trigger_entry.dart';
 import '../../services/database_helper.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_strings.dart';
 import '../../utils/bengali_format.dart';
 import '../../utils/constants.dart';
 import '../../widgets/empty_state_card.dart';
@@ -53,16 +54,24 @@ class _TriggerDiaryScreenState extends State<TriggerDiaryScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('ট্রিগার মুছে ফেলবেন?'),
-        content: Text('"${entry.triggerName}" রেকর্ডটি মুছে ফেলা হবে।'),
+        title: Text(ctx.tr('ট্রিগার মুছে ফেলবেন?', 'Delete trigger?')),
+        content: Text(
+          ctx.tr(
+            '"${entry.triggerName}" রেকর্ডটি মুছে ফেলা হবে।',
+            '"${entry.triggerName}" will be permanently deleted.',
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text('বাতিল'),
+            child: Text(ctx.tr('বাতিল', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('মুছে ফেলুন', style: TextStyle(color: p.danger)),
+            child: Text(
+              ctx.tr('মুছে ফেলুন', 'Delete'),
+              style: TextStyle(color: p.danger),
+            ),
           ),
         ],
       ),
@@ -76,32 +85,38 @@ class _TriggerDiaryScreenState extends State<TriggerDiaryScreen> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final isEn = context.isEnglish;
     final categories = ['সব', ...AppConstants.triggerCategories.keys];
     final items = _filteredEntries;
 
     return Scaffold(
-      appBar: AppBar(title: Text('ট্রিগার ডায়েরি')),
+      appBar: AppBar(title: Text(context.tr('ট্রিগার ডায়েরি', 'Trigger Diary'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openForm(),
-        icon: Icon(Icons.add),
-        label: Text('ট্রিগার লিখুন'),
+        icon: const Icon(Icons.add),
+        label: Text(context.tr('ট্রিগার লিখুন', 'Log Trigger')),
       ),
       body: _loading
           ? Center(child: CircularProgressIndicator(color: p.primary))
           : ListView(
-              padding: EdgeInsets.fromLTRB(16, 12, 16, 90),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
               children: [
                 if (_allEntries.isNotEmpty) ...[
-                  _buildTopTriggersCard(p),
-                  SizedBox(height: 14),
+                  _buildTopTriggersCard(p, isEn),
+                  const SizedBox(height: 14),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: categories.map((cat) {
                         return Padding(
-                          padding: EdgeInsets.only(right: 6),
+                          padding: const EdgeInsets.only(right: 6),
                           child: ChoiceChip(
-                            label: Text(cat),
+                            label: Text(
+                              AppText.triggerCategoryLabel(
+                                cat,
+                                isEnglish: isEn,
+                              ),
+                            ),
                             selected: _selectedCategory == cat,
                             onSelected: (_) =>
                                 setState(() => _selectedCategory = cat),
@@ -110,26 +125,34 @@ class _TriggerDiaryScreenState extends State<TriggerDiaryScreen> {
                       }).toList(),
                     ),
                   ),
-                  SizedBox(height: 14),
+                  const SizedBox(height: 14),
                 ],
                 if (items.isEmpty)
                   EmptyStateCard(
                     icon: Icons.bolt_outlined,
-                    title: 'কোনো ট্রিগার নথিভুক্ত নেই',
-                    subtitle:
-                        'কোন খাবার, আবহাওয়া বা মানসিক চাপে আপনার সোরিয়াসিস বাড়ে তা লিখে রাখলে ভবিষ্যতে এড়িয়ে চলা সহজ হবে।',
-                    actionLabel: 'প্রথম ট্রিগার যোগ করুন',
+                    title: context.tr(
+                      'কোনো ট্রিগার নথিভুক্ত নেই',
+                      'No triggers recorded yet',
+                    ),
+                    subtitle: context.tr(
+                      'কোন খাবার, আবহাওয়া বা মানসিক চাপে আপনার সোরিয়াসিস বাড়ে তা লিখে রাখলে ভবিষ্যতে এড়িয়ে চলা সহজ হবে।',
+                      'Log foods, weather, or stress that trigger flare-ups so they are easier to avoid.',
+                    ),
+                    actionLabel: context.tr(
+                      'প্রথম ট্রিগার যোগ করুন',
+                      'Add first trigger',
+                    ),
                     onAction: () => _openForm(),
                   )
                 else
                   ...items.map((item) => Padding(
-                        padding: EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.only(bottom: 10),
                         child: Card(
                           child: InkWell(
                             borderRadius: BorderRadius.circular(16),
                             onTap: () => _openForm(entry: item),
                             child: Padding(
-                              padding: EdgeInsets.all(14),
+                              padding: const EdgeInsets.all(14),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -150,22 +173,24 @@ class _TriggerDiaryScreenState extends State<TriggerDiaryScreen> {
                                       ),
                                       IconButton(
                                         visualDensity: VisualDensity.compact,
+                                        tooltip:
+                                            context.tr('মুছে ফেলুন', 'Delete'),
                                         onPressed: () => _deleteEntry(item),
                                         icon: Icon(Icons.delete_outline,
                                             size: 20, color: p.textMuted),
                                       ),
                                     ],
                                   ),
-                                  SizedBox(height: 4),
+                                  const SizedBox(height: 4),
                                   Text(
-                                    '${item.category} • ${BnFormat.dateFull(BnFormat.parseIsoDate(item.date))}${item.durationHours > 0 ? " • ${BnFormat.digits(item.durationHours)} ঘণ্টা" : ""}',
+                                    '${AppText.triggerCategoryLabel(item.category, isEnglish: isEn)} • ${AppText.dateFull(BnFormat.parseIsoDate(item.date), isEnglish: isEn)}${item.durationHours > 0 ? (isEn ? " • ${item.durationHours}h" : " • ${AppText.digits(item.durationHours, isEnglish: false)} ঘণ্টা") : ""}',
                                     style: TextStyle(
                                       fontSize: 12.5,
                                       color: p.textSecondary,
                                     ),
                                   ),
                                   if (item.notes.trim().isNotEmpty) ...[
-                                    SizedBox(height: 6),
+                                    const SizedBox(height: 6),
                                     Text(
                                       item.notes.trim(),
                                       style: TextStyle(
@@ -185,7 +210,7 @@ class _TriggerDiaryScreenState extends State<TriggerDiaryScreen> {
     );
   }
 
-  Widget _buildTopTriggersCard(AppPalette p) {
+  Widget _buildTopTriggersCard(AppPalette p, bool isEn) {
     final counts = <String, int>{};
     for (final e in _allEntries) {
       counts[e.triggerName] = (counts[e.triggerName] ?? 0) + 1;
@@ -197,22 +222,22 @@ class _TriggerDiaryScreenState extends State<TriggerDiaryScreen> {
 
     return Card(
       child: Padding(
-        padding: EdgeInsets.all(14),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'সবচেয়ে বেশি দেখা ট্রিগারসমূহ',
+              context.tr('সবচেয়ে বেশি দেখা ট্রিগারসমূহ', 'Most Frequent Triggers'),
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
                 color: p.primaryDark,
               ),
             ),
-            SizedBox(height: 12),
+            const SizedBox(height: 12),
             ...shown.map((e) {
               return Padding(
-                padding: EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.only(bottom: 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -229,7 +254,9 @@ class _TriggerDiaryScreenState extends State<TriggerDiaryScreen> {
                           ),
                         ),
                         Text(
-                          '${BnFormat.digits(e.value)} বার',
+                          isEn
+                              ? '${e.value}x'
+                              : '${AppText.digits(e.value, isEnglish: false)} বার',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
@@ -238,7 +265,7 @@ class _TriggerDiaryScreenState extends State<TriggerDiaryScreen> {
                         ),
                       ],
                     ),
-                    SizedBox(height: 4),
+                    const SizedBox(height: 4),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(6),
                       child: LinearProgressIndicator(

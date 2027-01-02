@@ -6,6 +6,7 @@ import '../../models/progress_photo.dart';
 import '../../services/database_helper.dart';
 import '../../services/media_storage_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_strings.dart';
 import '../../utils/bengali_format.dart';
 import '../../utils/constants.dart';
 import '../../widgets/metric_slider.dart';
@@ -42,66 +43,83 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
       isScrollControlled: true,
       showDragHandle: true,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModal) => SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              16,
-              4,
-              16,
-              MediaQuery.of(ctx).viewInsets.bottom + 16,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'তথ্য সম্পাদনা',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                ),
-                SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  value: area,
-                  decoration: InputDecoration(labelText: 'শরীরের অংশ'),
-                  items: AppConstants.bodyAreas
-                      .map((a) => DropdownMenuItem(value: a, child: Text(a)))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setModal(() => area = v);
-                  },
-                ),
-                SizedBox(height: 12),
-                MetricSlider(
-                  label: 'দাগের তীব্রতা',
-                  icon: Icons.analytics_outlined,
-                  value: severity,
-                  onChanged: (v) => setModal(() => severity = v),
-                ),
-                SizedBox(height: 12),
-                TextField(
-                  controller: noteCtrl,
-                  maxLines: 2,
-                  decoration: InputDecoration(labelText: 'নোট'),
-                ),
-                SizedBox(height: 14),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.of(ctx).pop(
-                        _photo.copyWith(
-                          bodyArea: area,
-                          severityScore: severity,
-                          note: noteCtrl.text.trim(),
-                        ),
-                      );
-                    },
-                    child: Text('আপডেট করুন'),
+        builder: (ctx, setModal) {
+          final isEn = ctx.isEnglish;
+          return SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                4,
+                16,
+                MediaQuery.of(ctx).viewInsets.bottom + 16,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    ctx.tr('তথ্য সম্পাদনা', 'Edit Details'),
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: area,
+                    decoration: InputDecoration(
+                      labelText: ctx.tr('শরীরের অংশ', 'Body area'),
+                    ),
+                    items: AppConstants.bodyAreas
+                        .map(
+                          (a) => DropdownMenuItem(
+                            value: a,
+                            child: Text(
+                              AppText.bodyAreaLabel(a, isEnglish: isEn),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) setModal(() => area = v);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  MetricSlider(
+                    label: ctx.tr('দাগের তীব্রতা', 'Plaque Severity'),
+                    icon: Icons.analytics_outlined,
+                    value: severity,
+                    onChanged: (v) => setModal(() => severity = v),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: noteCtrl,
+                    maxLines: 2,
+                    decoration: InputDecoration(
+                      labelText: ctx.tr('নোট', 'Note'),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        Navigator.of(ctx).pop(
+                          _photo.copyWith(
+                            bodyArea: area,
+                            severityScore: severity,
+                            note: noteCtrl.text.trim(),
+                          ),
+                        );
+                      },
+                      child: Text(ctx.tr('আপডেট করুন', 'Update')),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
     noteCtrl.dispose();
@@ -120,16 +138,24 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('ছবিটি মুছে ফেলবেন?'),
-        content: Text('ছবিটি স্থায়ীভাবে আপনার ফোন থেকে মুছে যাবে।'),
+        title: Text(ctx.tr('ছবিটি মুছে ফেলবেন?', 'Delete photo?')),
+        content: Text(
+          ctx.tr(
+            'ছবিটি স্থায়ীভাবে আপনার ফোন থেকে মুছে যাবে।',
+            'This photo will be permanently deleted from your device.',
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text('বাতিল'),
+            child: Text(ctx.tr('বাতিল', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('মুছে ফেলুন', style: TextStyle(color: p.danger)),
+            child: Text(
+              ctx.tr('মুছে ফেলুন', 'Delete'),
+              style: TextStyle(color: p.danger),
+            ),
           ),
         ],
       ),
@@ -145,6 +171,7 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final isEn = context.isEnglish;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -152,15 +179,15 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(_photo.bodyArea),
+          title: Text(AppText.bodyAreaLabel(_photo.bodyArea, isEnglish: isEn)),
           actions: [
             IconButton(
-              tooltip: 'সম্পাদনা',
+              tooltip: context.tr('সম্পাদনা', 'Edit'),
               onPressed: _editMeta,
-              icon: Icon(Icons.edit_outlined),
+              icon: const Icon(Icons.edit_outlined),
             ),
             IconButton(
-              tooltip: 'মুছে ফেলুন',
+              tooltip: context.tr('মুছে ফেলুন', 'Delete'),
               onPressed: _deletePhoto,
               icon: Icon(Icons.delete_outline, color: p.danger),
             ),
@@ -183,15 +210,15 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
                       )
                     : Center(
                         child: Text(
-                          'ছবিটি পাওয়া যায়নি',
-                          style: TextStyle(color: Colors.white70),
+                          context.tr('ছবিটি পাওয়া যায়নি', 'Photo not found'),
+                          style: const TextStyle(color: Colors.white70),
                         ),
                       ),
               ),
             ),
             Container(
               width: double.infinity,
-              padding: EdgeInsets.fromLTRB(18, 16, 18, 22),
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 22),
               decoration: BoxDecoration(
                 color: p.surface,
                 border: Border(top: BorderSide(color: p.border)),
@@ -203,8 +230,10 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          BnFormat.dateWithWeekday(
-                              BnFormat.parseIsoDate(_photo.date)),
+                          AppText.dateWithWeekday(
+                            BnFormat.parseIsoDate(_photo.date),
+                            isEnglish: isEn,
+                          ),
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
@@ -216,7 +245,7 @@ class _PhotoDetailScreenState extends State<PhotoDetailScreen> {
                     ],
                   ),
                   if (_photo.note.trim().isNotEmpty) ...[
-                    SizedBox(height: 8),
+                    const SizedBox(height: 8),
                     Text(
                       _photo.note.trim(),
                       style: TextStyle(

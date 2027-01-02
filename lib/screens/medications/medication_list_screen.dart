@@ -5,7 +5,7 @@ import '../../services/database_helper.dart';
 import '../../services/notification_service.dart';
 import '../../services/settings_service.dart';
 import '../../theme/app_theme.dart';
-import '../../utils/bengali_format.dart';
+import '../../utils/app_strings.dart';
 import '../../widgets/empty_state_card.dart';
 import 'medication_form_screen.dart';
 
@@ -67,16 +67,24 @@ class _MedicationListScreenState extends State<MedicationListScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('ওষুধ মুছে ফেলবেন?'),
-        content: Text('"${med.name}" ও এর রিমাইন্ডার স্থায়ীভাবে মুছে যাবে।'),
+        title: Text(ctx.tr('ওষুধ মুছে ফেলবেন?', 'Delete medication?')),
+        content: Text(
+          ctx.tr(
+            '"${med.name}" ও এর রিমাইন্ডার স্থায়ীভাবে মুছে যাবে।',
+            '"${med.name}" and its reminder will be permanently deleted.',
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text('বাতিল'),
+            child: Text(ctx.tr('বাতিল', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('মুছে ফেলুন', style: TextStyle(color: p.danger)),
+            child: Text(
+              ctx.tr('মুছে ফেলুন', 'Delete'),
+              style: TextStyle(color: p.danger),
+            ),
           ),
         ],
       ),
@@ -92,26 +100,27 @@ class _MedicationListScreenState extends State<MedicationListScreen> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final isEn = context.isEnglish;
     final globalEnabled = SettingsService.instance.notificationsEnabled;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('ওষুধের রিমাইন্ডার'),
+        title: Text(context.tr('ওষুধের রিমাইন্ডার', 'Medication Reminders')),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openForm(),
-        icon: Icon(Icons.add_alarm_outlined),
-        label: Text('নতুন রিমাইন্ডার'),
+        icon: const Icon(Icons.add_alarm_outlined),
+        label: Text(context.tr('নতুন রিমাইন্ডার', 'Add Reminder')),
       ),
       body: _loading
           ? Center(child: CircularProgressIndicator(color: p.primary))
           : ListView(
-              padding: EdgeInsets.fromLTRB(16, 12, 16, 90),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
               children: [
                 if (!globalEnabled)
                   Container(
-                    margin: EdgeInsets.only(bottom: 12),
-                    padding: EdgeInsets.all(12),
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: p.accentLight,
                       borderRadius: BorderRadius.circular(12),
@@ -122,10 +131,13 @@ class _MedicationListScreenState extends State<MedicationListScreen> {
                     child: Row(
                       children: [
                         Icon(Icons.notifications_off_outlined, color: p.accent),
-                        SizedBox(width: 10),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'সব নোটিফিকেশন বন্ধ করা আছে। "আরও" মেনু থেকে আবার চালু করতে পারবেন।',
+                            context.tr(
+                              'সব নোটিফিকেশন বন্ধ করা আছে। "আরও" মেনু থেকে আবার চালু করতে পারবেন।',
+                              'All notifications are turned off. You can re-enable them in the More tab.',
+                            ),
                             style: TextStyle(
                               fontSize: 13,
                               color: p.accentText,
@@ -138,28 +150,35 @@ class _MedicationListScreenState extends State<MedicationListScreen> {
                 if (_medications.isEmpty)
                   EmptyStateCard(
                     icon: Icons.medication_outlined,
-                    title: 'কোনো ওষুধ যোগ করা হয়নি',
-                    subtitle:
-                        'মলম, শ্যাম্পু, ময়েশ্চারাইজার বা ট্যাবলেট নেওয়ার সঠিক সময় মনে রাখতে অফলাইন রিমাইন্ডার সেট করুন।',
-                    actionLabel: 'ওষুধ যোগ করুন',
+                    title: context.tr(
+                      'কোনো ওষুধ যোগ করা হয়নি',
+                      'No medications added yet',
+                    ),
+                    subtitle: context.tr(
+                      'মলম, শ্যাম্পু, ময়েশ্চারাইজার বা ট্যাবলেট নেওয়ার সঠিক সময় মনে রাখতে অফলাইন রিমাইন্ডার সেট করুন।',
+                      'Set offline reminders for ointments, shampoos, moisturizers, or tablets.',
+                    ),
+                    actionLabel: context.tr('ওষুধ যোগ করুন', 'Add medication'),
                     onAction: () => _openForm(),
                   )
                 else
-                  ..._medications.map((med) => _buildMedicationCard(p, med)),
+                  ..._medications
+                      .map((med) => _buildMedicationCard(p, med, isEn)),
               ],
             ),
     );
   }
 
-  Widget _buildMedicationCard(AppPalette p, Medication med) {
+  Widget _buildMedicationCard(AppPalette p, Medication med, bool isEn) {
+    final typeLabel = AppText.medTypeLabel(med.type, isEnglish: isEn);
     return Padding(
-      padding: EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Card(
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
           onTap: () => _openForm(med: med),
           child: Padding(
-            padding: EdgeInsets.fromLTRB(14, 12, 8, 12),
+            padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
             child: Row(
               children: [
                 Container(
@@ -174,7 +193,7 @@ class _MedicationListScreenState extends State<MedicationListScreen> {
                     color: med.isActive ? p.primaryDark : p.textMuted,
                   ),
                 ),
-                SizedBox(width: 12),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -187,15 +206,15 @@ class _MedicationListScreenState extends State<MedicationListScreen> {
                           color: med.isActive ? p.textPrimary : p.textMuted,
                         ),
                       ),
-                      SizedBox(height: 2),
+                      const SizedBox(height: 2),
                       Text(
-                        '${med.type}${med.dosage.isEmpty ? "" : " • ${med.dosage}"}',
+                        '$typeLabel${med.dosage.isEmpty ? "" : " • ${med.dosage}"}',
                         style: TextStyle(
                           fontSize: 12.5,
                           color: p.textSecondary,
                         ),
                       ),
-                      SizedBox(height: 5),
+                      const SizedBox(height: 5),
                       Wrap(
                         spacing: 6,
                         runSpacing: 4,
@@ -203,12 +222,12 @@ class _MedicationListScreenState extends State<MedicationListScreen> {
                           _infoTag(
                             p,
                             Icons.access_time,
-                            BnFormat.time12(med.hour, med.minute),
+                            AppText.time12(med.hour, med.minute, isEnglish: isEn),
                           ),
                           _infoTag(
                             p,
                             Icons.repeat,
-                            BnFormat.daysSummary(med.daysOfWeek),
+                            AppText.daysSummary(med.daysOfWeek, isEnglish: isEn),
                           ),
                         ],
                       ),
@@ -224,7 +243,7 @@ class _MedicationListScreenState extends State<MedicationListScreen> {
                     ),
                     IconButton(
                       visualDensity: VisualDensity.compact,
-                      tooltip: 'মুছে ফেলুন',
+                      tooltip: context.tr('মুছে ফেলুন', 'Delete'),
                       icon: Icon(Icons.delete_outline,
                           size: 19, color: p.textMuted),
                       onPressed: () => _deleteMedication(med),
@@ -241,7 +260,7 @@ class _MedicationListScreenState extends State<MedicationListScreen> {
 
   Widget _infoTag(AppPalette p, IconData icon, String label) {
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: p.primarySoft,
         borderRadius: BorderRadius.circular(8),
@@ -250,7 +269,7 @@ class _MedicationListScreenState extends State<MedicationListScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: 12, color: p.primaryDark),
-          SizedBox(width: 4),
+          const SizedBox(width: 4),
           Text(
             label,
             style: TextStyle(

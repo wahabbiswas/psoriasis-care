@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/settings_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/app_strings.dart';
 import '../utils/constants.dart';
 import 'home_shell.dart';
 
@@ -28,11 +29,15 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final isEn = context.isEnglish;
+    final points =
+        isEn ? AppText.disclaimerPointsEn : AppConstants.disclaimerPoints;
+
     return Scaffold(
       appBar: widget.isGate
           ? null
           : AppBar(
-              title: Text('চিকিৎসাগত সতর্কবার্তা'),
+              title: Text(context.tr('চিকিৎসাগত সতর্কবার্তা', 'Medical Disclaimer')),
             ),
       body: SafeArea(
         child: Column(
@@ -46,7 +51,7 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                       child: Container(
                         width: 96,
                         height: 96,
-                        padding: EdgeInsets.all(6),
+                        padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(24),
@@ -55,7 +60,7 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                             BoxShadow(
                               color: Colors.black.withValues(alpha: 0.06),
                               blurRadius: 12,
-                              offset: Offset(0, 4),
+                              offset: const Offset(0, 4),
                             ),
                           ],
                         ),
@@ -68,9 +73,9 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                         ),
                       ),
                     ),
-                    SizedBox(height: 16),
+                    const SizedBox(height: 16),
                     Text(
-                      AppConstants.appNameBn,
+                      isEn ? AppConstants.appNameEn : AppConstants.appNameBn,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 26,
@@ -79,17 +84,17 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                       ),
                     ),
                     Text(
-                      AppConstants.appNameEn,
+                      isEn ? AppConstants.appNameBn : AppConstants.appNameEn,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 15,
                         color: p.textSecondary,
                       ),
                     ),
-                    SizedBox(height: 22),
+                    const SizedBox(height: 22),
                   ],
                   Container(
-                    padding: EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: p.accentLight,
                       borderRadius: BorderRadius.circular(16),
@@ -104,22 +109,28 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                           color: p.accent,
                           size: 28,
                         ),
-                        SizedBox(width: 12),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'গুরুত্বপূর্ণ চিকিৎসাগত সতর্কবার্তা',
+                                context.tr(
+                                  'গুরুত্বপূর্ণ চিকিৎসাগত সতর্কবার্তা',
+                                  'Important Medical Disclaimer',
+                                ),
                                 style: TextStyle(
                                   fontSize: 16.5,
                                   fontWeight: FontWeight.w700,
                                   color: p.accentTextStrong,
                                 ),
                               ),
-                              SizedBox(height: 2),
+                              const SizedBox(height: 2),
                               Text(
-                                'ব্যবহারের আগে অনুগ্রহ করে নিচের বিষয়গুলো মনোযোগ দিয়ে পড়ুন।',
+                                context.tr(
+                                  'ব্যবহারের আগে অনুগ্রহ করে নিচের বিষয়গুলো মনোযোগ দিয়ে পড়ুন।',
+                                  'Please read the points below carefully before using the app.',
+                                ),
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: p.accentText,
@@ -131,12 +142,12 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                       ],
                     ),
                   ),
-                  SizedBox(height: 18),
-                  ...AppConstants.disclaimerPoints.asMap().entries.map(
+                  const SizedBox(height: 18),
+                  ...points.asMap().entries.map(
                         (entry) => Padding(
-                          padding: EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.only(bottom: 12),
                           child: Container(
-                            padding: EdgeInsets.all(14),
+                            padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
                               color: p.surface,
                               borderRadius: BorderRadius.circular(14),
@@ -161,7 +172,7 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                                     color: p.primaryDark,
                                   ),
                                 ),
-                                SizedBox(width: 12),
+                                const SizedBox(width: 12),
                                 Expanded(
                                   child: Text(
                                     entry.value,
@@ -177,9 +188,9 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                           ),
                         ),
                       ),
-                  SizedBox(height: 8),
+                  const SizedBox(height: 8),
                   Container(
-                    padding: EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: p.primarySoft,
                       borderRadius: BorderRadius.circular(14),
@@ -190,10 +201,13 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                       children: [
                         Icon(Icons.wifi_off_rounded,
                             color: p.primary, size: 22),
-                        SizedBox(width: 10),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'অফলাইন-ফার্স্ট ও গোপনীয়: লগইন ছাড়াই ইন্টারনেট ছাড়া সব ফিচার কাজ করে। চাইলে আপনার নিজস্ব Google Drive (appDataFolder)-এ ব্যাকআপ রাখতে পারবেন।',
+                            context.tr(
+                              'অফলাইন-ফার্স্ট ও গোপনীয়: লগইন ছাড়াই ইন্টারনেট ছাড়া সব ফিচার কাজ করে। চাইলে আপনার নিজস্ব Google Drive (appDataFolder)-এ ব্যাকআপ রাখতে পারবেন।',
+                              'Offline-first & private: Core features work offline without signing in. You can optionally back up to your own private Google Drive (appDataFolder).',
+                            ),
                             style: TextStyle(
                               fontSize: 13.5,
                               color: p.primaryDark,
@@ -209,7 +223,7 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
             ),
             if (widget.isGate)
               Container(
-                padding: EdgeInsets.fromLTRB(20, 12, 20, 18),
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
                 decoration: BoxDecoration(
                   color: p.surface,
                   border: Border(top: BorderSide(color: p.border)),
@@ -221,7 +235,7 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                       borderRadius: BorderRadius.circular(10),
                       onTap: () => setState(() => _accepted = !_accepted),
                       child: Padding(
-                        padding: EdgeInsets.symmetric(vertical: 6),
+                        padding: const EdgeInsets.symmetric(vertical: 6),
                         child: Row(
                           children: [
                             Checkbox(
@@ -231,7 +245,10 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                             ),
                             Expanded(
                               child: Text(
-                                'আমি উপরের সতর্কবার্তাটি পড়েছি ও বুঝেছি এবং সম্মত আছি।',
+                                context.tr(
+                                  'আমি উপরের সতর্কবার্তাটি পড়েছি ও বুঝেছি এবং সম্মত আছি।',
+                                  'I have read, understood, and agree to the disclaimer above.',
+                                ),
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w500,
@@ -243,12 +260,14 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                         ),
                       ),
                     ),
-                    SizedBox(height: 10),
+                    const SizedBox(height: 10),
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
                         onPressed: _accepted ? _continue : null,
-                        child: Text('অ্যাপ ব্যবহার শুরু করুন'),
+                        child: Text(
+                          context.tr('অ্যাপ ব্যবহার শুরু করুন', 'Get Started'),
+                        ),
                       ),
                     ),
                   ],

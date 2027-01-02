@@ -21,11 +21,15 @@ class SettingsService {
   static const String _keyCachedPublicTipsJson = 'cached_public_tips_json';
   static const String _keyCachedPublicTipsFetchedAt =
       'cached_public_tips_fetched_at';
+  static const String _keyAppLanguage = 'app_language';
 
   static const List<int> backupReminderFrequencyOptions = [1, 3, 7, 30];
+  static const List<String> supportedLanguageCodes = ['bn', 'en'];
 
   final ValueNotifier<ThemeMode> themeModeNotifier =
       ValueNotifier<ThemeMode>(ThemeMode.system);
+
+  final ValueNotifier<String> languageNotifier = ValueNotifier<String>('bn');
 
   Box<dynamic>? _box;
 
@@ -33,6 +37,7 @@ class SettingsService {
     await Hive.initFlutter();
     _box = await Hive.openBox<dynamic>(_boxName);
     themeModeNotifier.value = _readThemeMode();
+    languageNotifier.value = _readLanguageCode();
   }
 
   Box<dynamic> get _requireBox {
@@ -41,6 +46,27 @@ class SettingsService {
       throw StateError('SettingsService is not initialized.');
     }
     return box;
+  }
+
+  String _readLanguageCode() {
+    final raw = (_requireBox.get(_keyAppLanguage) as String?)?.trim();
+    if (raw == 'en') return 'en';
+    return 'bn';
+  }
+
+  bool get hasSavedLanguage {
+    final raw = (_requireBox.get(_keyAppLanguage) as String?)?.trim();
+    return raw == 'bn' || raw == 'en';
+  }
+
+  String get languageCode => _readLanguageCode();
+
+  bool get isEnglish => languageCode == 'en';
+
+  Future<void> setLanguage(String code) async {
+    final normalized = code.trim().toLowerCase() == 'en' ? 'en' : 'bn';
+    await _requireBox.put(_keyAppLanguage, normalized);
+    languageNotifier.value = normalized;
   }
 
   ThemeMode _readThemeMode() {

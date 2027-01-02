@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:psoriasis_care/data/daily_tips_pack.dart';
 import 'package:psoriasis_care/models/personal_note.dart';
 import 'package:psoriasis_care/models/public_tip.dart';
+import 'package:psoriasis_care/services/draft_translator_service.dart';
 import 'package:psoriasis_care/services/firebase_bootstrap.dart';
 import 'package:psoriasis_care/services/firebase_tips_service.dart';
 import 'package:psoriasis_care/services/public_tips_service.dart';
@@ -400,6 +402,168 @@ void main() {
       final text = FirebaseTipsService.formatAuthError('  ');
       expect(text, contains('code: unknown'));
       expect(text, isNot(contains('message:')));
+    });
+  });
+
+  group('DailyTipsPack', () {
+    test('provides at least 30 bilingual tips across all 4 categories', () {
+      expect(DailyTipsPack.dailyTipsCount, 1);
+      expect(DailyTipsPack.tips.length, greaterThanOrEqualTo(30));
+
+      final categories = DailyTipsPack.tips.map((t) => t.category).toSet();
+      expect(
+        categories,
+        containsAll([
+          'ত্বকের যত্ন',
+          'খাবার/ট্রিগার',
+          'ঘুম ও চাপ',
+          'ডাক্তারের পরামর্শ',
+        ]),
+      );
+
+      for (final tip in DailyTipsPack.tips) {
+        expect(tip.isAuto, isTrue);
+        expect(tip.titleBn.trim(), isNotEmpty);
+        expect(tip.bodyBn.trim(), isNotEmpty);
+        expect(tip.titleEn.trim(), isNotEmpty);
+        expect(tip.bodyEn.trim(), isNotEmpty);
+      }
+    });
+
+    test('rotates deterministically by YYYY-MM-DD and stamps the date', () {
+      final a1 = DailyTipsPack.getTodayTip(dateIso: '2026-12-31');
+      final a2 = DailyTipsPack.getTodayTip(date: DateTime(2026, 12, 31));
+      final next = DailyTipsPack.getTodayTip(dateIso: '2027-01-01');
+
+      expect(a1.id, a2.id);
+      expect(a1.date, '2026-12-31');
+      expect(next.date, '2027-01-01');
+      expect(next.id, isNot(a1.id));
+    });
+  });
+
+  group('PublicTip bilingual support & safe fallback', () {
+    test('uses EN fields when present and falls back to BN when EN is missing', () {
+      final bilingual = PublicTip.fromFirestore('doc_bi', {
+        'title_bn': 'গোসলের পর ময়েশ্চারাইজার',
+        'body_bn': 'ত্বক ভেজা থাকতেই লাগান।',
+        'title_en': 'Moisturize after bath',
+        'body_en': 'Apply while skin is damp.',
+        'category': 'ত্বকের যত্ন',
+        'source': 'manual',
+      });
+      expect(bilingual.localizedTitle(false), 'গোসলের পর ময়েশ্চারাইজার');
+      expect(bilingual.localizedBody(false), 'ত্বক ভেজা থাকতেই লাগান।');
+      expect(bilingual.localizedTitle(true), 'Moisturize after bath');
+      expect(bilingual.localizedBody(true), 'Apply while skin is damp.');
+      expect(bilingual.hasEnglishTranslation, isTrue);
+      expect(bilingual.localizedSourceLabel(true), 'Admin Extra');
+      expect(bilingual.localizedSourceLabel(false), 'অ্যাডমিন টিপস');
+
+      final bnOnly = PublicTip.fromFirestore('doc_bn', {
+        'title': 'গোসলের পরপরই ময়েশ্চারাইজার লাগান',
+        'content': 'শুষ্কতা কমাতে এটি খুব জরুরি।',
+        'category': 'ত্বকের যত্ন',
+      });
+      expect(bnOnly.hasEnglishTranslation, isFalse);
+      expect(bnOnly.localizedTitle(true), 'গোসলের পরপরই ময়েশ্চারাইজার লাগান');
+      expect(bnOnly.localizedBody(true), 'শুষ্কতা কমাতে এটি খুব জরুরি।');
+    });
+
+    test('toFirestoreMap preserves legacy keys alongside bilingual fields', () {
+      const tip = PublicTip(
+        id: 'x1',
+        title: 'বাংলা শিরোনাম',
+        content: 'বাংলা বিস্তারিত',
+        titleBn: 'বাংলা শিরোনাম',
+        bodyBn: 'বাংলা বিস্তারিত',
+        titleEn: 'English Title',
+        bodyEn: 'English body',
+        category: 'ত্বকের যত্ন',
+        author: 'টিম',
+        date: '2026-12-31',
+        source: 'manual',
+      );
+      final map = tip.toFirestoreMap(uid: 'admin_uid', isNew: true);
+      expect(map['title'], 'বাংলা শিরোনাম');
+      expect(map['content'], 'বাংলা বিস্তারিত');
+      expect(map['title_bn'], 'বাংলা শিরোনাম');
+      expect(map['body_bn'], 'বাংলা বিস্তারিত');
+      expect(map['title_en'], 'English Title');
+      expect(map['body_en'], 'English body');
+      expect(map['source'], 'manual');
+    });
+  });
+
+  group('DraftTranslatorService', () {
+    test('splits long text cleanly within maxChars limit', () {
+      final longText = List.generate(
+        20,
+        (i) => 'এটি সোরিয়াসিস যত্নের একটি দীর্ঘ বাংলা বাক্য নম্বর $i।',
+      ).join(' ');
+      final chunks = DraftTranslatorService.splitIntoChunks(longText, maxChars: 160);
+      expect(chunks.length, greaterThan(1));
+      for (final c in chunks) {
+        expect(c.length, lessThanOrEqualTo(160));
+        expect(c.trim(), isNotEmpty);
+      }
+    });
+
+    test('parses valid MyMemory JSON and decodes HTML entities', () {
+      final raw = jsonEncode({
+        'responseStatus': 200,
+        'responseData': {
+          'translatedText': 'Don&#39;t scratch &amp; keep skin moisturized.',
+        },
+      });
+      final out = DraftTranslatorService.parseMyMemoryResponse(raw);
+      expect(out, "Don't scratch & keep skin moisturized.");
+    });
+
+    test('throws DraftTranslationException on non-200 responseStatus', () {
+      final raw = jsonEncode({
+        'responseStatus': 429,
+        'responseData': {'translatedText': ''},
+      });
+      expect(
+        () => DraftTranslatorService.parseMyMemoryResponse(raw),
+        throwsA(isA<DraftTranslationException>()),
+      );
+    });
+
+    test('translateBnToEn handles empty text and mocked HTTP success/failure', () async {
+      final emptyResult = await DraftTranslatorService.instance.translateBnToEn('   ');
+      expect(emptyResult, isEmpty);
+
+      final okClient = MockClient((req) async {
+        expect(req.url.queryParameters['langpair'], 'bn|en');
+        return http.Response.bytes(
+          utf8.encode(
+            jsonEncode({
+              'responseStatus': 200,
+              'responseData': {
+                'translatedText': 'Apply moisturizer right after bathing',
+              },
+            }),
+          ),
+          200,
+          headers: const {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+      final okResult = await DraftTranslatorService.instance.translateBnToEn(
+        'গোসলের পরপরই ময়েশ্চারাইজার লাগান',
+        client: okClient,
+      );
+      expect(okResult, 'Apply moisturizer right after bathing');
+
+      final errClient = MockClient((_) async => http.Response('Server Error', 500));
+      expect(
+        () => DraftTranslatorService.instance.translateBnToEn(
+          'গোসলের পরপরই ময়েশ্চারাইজার লাগান',
+          client: errClient,
+        ),
+        throwsA(isA<DraftTranslationException>()),
+      );
     });
   });
 }

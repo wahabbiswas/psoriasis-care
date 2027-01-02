@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../models/trigger_entry.dart';
 import '../../services/database_helper.dart';
+import '../../services/settings_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/app_strings.dart';
 import '../../utils/bengali_format.dart';
 import '../../utils/constants.dart';
 import '../../widgets/metric_slider.dart';
@@ -32,9 +34,10 @@ class _TriggerEntryFormScreenState extends State<TriggerEntryFormScreen> {
     super.initState();
     final e = widget.entry;
     _selectedDate = e != null ? BnFormat.parseIsoDate(e.date) : DateTime.now();
-    _category = (e != null && AppConstants.triggerCategories.containsKey(e.category))
-        ? e.category
-        : AppConstants.triggerCategories.keys.first;
+    _category =
+        (e != null && AppConstants.triggerCategories.containsKey(e.category))
+            ? e.category
+            : AppConstants.triggerCategories.keys.first;
     _triggerController = TextEditingController(text: e?.triggerName ?? '');
     _durationController = TextEditingController(
       text: (e != null && e.durationHours > 0) ? e.durationHours.toString() : '',
@@ -62,10 +65,17 @@ class _TriggerEntryFormScreenState extends State<TriggerEntryFormScreen> {
   }
 
   Future<void> _save() async {
+    final isEn = SettingsService.instance.isEnglish;
     final name = _triggerController.text.trim();
     if (name.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('অনুগ্রহ করে ট্রিগারের নাম লিখুন বা বেছে নিন।')),
+        SnackBar(
+          content: Text(
+            isEn
+                ? 'Please enter or select a trigger name.'
+                : 'অনুগ্রহ করে ট্রিগারের নাম লিখুন বা বেছে নিন।',
+          ),
+        ),
       );
       return;
     }
@@ -99,21 +109,26 @@ class _TriggerEntryFormScreenState extends State<TriggerEntryFormScreen> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final isEn = context.isEnglish;
     final suggestions = AppConstants.triggerCategories[_category] ?? [];
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isEditing ? 'ট্রিগার সম্পাদনা' : 'নতুন ট্রিগার যোগ করুন'),
+        title: Text(
+          _isEditing
+              ? context.tr('ট্রিগার সম্পাদনা', 'Edit Trigger')
+              : context.tr('নতুন ট্রিগার যোগ করুন', 'Add Trigger'),
+        ),
       ),
       body: ListView(
-        padding: EdgeInsets.fromLTRB(16, 12, 16, 32),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
           Card(
             child: ListTile(
               leading: Icon(Icons.calendar_today_outlined, color: p.primary),
-              title: Text('তারিখ'),
+              title: Text(context.tr('তারিখ', 'Date')),
               subtitle: Text(
-                BnFormat.dateWithWeekday(_selectedDate),
+                AppText.dateWithWeekday(_selectedDate, isEnglish: isEn),
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
                   color: p.textPrimary,
@@ -121,42 +136,42 @@ class _TriggerEntryFormScreenState extends State<TriggerEntryFormScreen> {
               ),
               trailing: TextButton(
                 onPressed: _pickDate,
-                child: Text('পরিবর্তন'),
+                child: Text(context.tr('পরিবর্তন', 'Change')),
               ),
               onTap: _pickDate,
             ),
           ),
-          SizedBox(height: 16),
+          const SizedBox(height: 16),
           Text(
-            'ট্রিগারের ধরন',
+            context.tr('ট্রিগারের ধরন', 'Trigger Category'),
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
               color: p.textPrimary,
             ),
           ),
-          SizedBox(height: 8),
+          const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: AppConstants.triggerCategories.keys.map((cat) {
               return ChoiceChip(
-                label: Text(cat),
+                label: Text(AppText.triggerCategoryLabel(cat, isEnglish: isEn)),
                 selected: _category == cat,
                 onSelected: (_) => setState(() => _category = cat),
               );
             }).toList(),
           ),
-          SizedBox(height: 16),
+          const SizedBox(height: 16),
           Text(
-            'দ্রুত নির্বাচন',
+            context.tr('দ্রুত নির্বাচন', 'Quick Select'),
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
               color: p.textSecondary,
             ),
           ),
-          SizedBox(height: 8),
+          const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -169,49 +184,68 @@ class _TriggerEntryFormScreenState extends State<TriggerEntryFormScreen> {
               );
             }).toList(),
           ),
-          SizedBox(height: 16),
+          const SizedBox(height: 16),
           TextField(
             controller: _triggerController,
             decoration: InputDecoration(
-              labelText: 'ট্রিগারের নাম *',
-              hintText: 'যেমন: রাত জাগা, অতিরিক্ত গরম, ভাজাপোড়া খাবার',
+              labelText: context.tr('ট্রিগারের নাম *', 'Trigger name *'),
+              hintText: context.tr(
+                'যেমন: রাত জাগা, অতিরিক্ত গরম, ভাজাপোড়া খাবার',
+                'e.g., Late sleep, extreme heat, fried food',
+              ),
             ),
           ),
-          SizedBox(height: 14),
+          const SizedBox(height: 14),
           MetricSlider(
-            label: 'ফ্লেয়ার-আপের তীব্রতা',
-            helperText: 'এই কারণে লক্ষণ কতটা বেড়েছে',
+            label: context.tr('ফ্লেয়ার-আপের তীব্রতা', 'Flare-up Intensity'),
+            helperText: context.tr(
+              'এই কারণে লক্ষণ কতটা বেড়েছে',
+              'How strongly symptoms flared from this trigger',
+            ),
             icon: Icons.bolt_outlined,
             value: _flareIntensity,
             onChanged: (v) => setState(() => _flareIntensity = v == 0 ? 1 : v),
           ),
-          SizedBox(height: 14),
+          const SizedBox(height: 14),
           TextField(
             controller: _durationController,
             keyboardType: TextInputType.number,
             decoration: InputDecoration(
-              labelText: 'কত ঘণ্টা স্থায়ী ছিল (ঐচ্ছিক)',
-              hintText: 'যেমন: 6',
-              suffixText: 'ঘণ্টা',
+              labelText: context.tr(
+                'কত ঘণ্টা স্থায়ী ছিল (ঐচ্ছিক)',
+                'Duration in hours (optional)',
+              ),
+              hintText: context.tr('যেমন: 6', 'e.g., 6'),
+              suffixText: context.tr('ঘণ্টা', 'hrs'),
             ),
           ),
-          SizedBox(height: 14),
+          const SizedBox(height: 14),
           TextField(
             controller: _notesController,
             maxLines: 3,
             decoration: InputDecoration(
-              labelText: 'বিস্তারিত নোট (ঐচ্ছিক)',
-              hintText: 'কোন অংশে সমস্যা বেড়েছে বা কীভাবে আরাম পেলেন...',
+              labelText: context.tr(
+                'বিস্তারিত নোট (ঐচ্ছিক)',
+                'Details / notes (optional)',
+              ),
+              hintText: context.tr(
+                'কোন অংশে সমস্যা বেড়েছে বা কীভাবে আরাম পেলেন...',
+                'Which area flared or what helped relieve it...',
+              ),
               alignLabelWithHint: true,
             ),
           ),
-          SizedBox(height: 22),
+          const SizedBox(height: 22),
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
               onPressed: _saving ? null : _save,
-              icon: Icon(Icons.save_outlined),
-              label: Text(_isEditing ? 'আপডেট সংরক্ষণ করুন' : 'সংরক্ষণ করুন'),
+              icon: const Icon(Icons.save_outlined),
+              label: Text(
+                _isEditing
+                    ? context.tr('আপডেট সংরক্ষণ করুন', 'Save Changes')
+                    : context.tr('সংরক্ষণ করুন', 'Save'),
+              ),
             ),
           ),
         ],
